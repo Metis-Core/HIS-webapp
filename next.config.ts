@@ -4,6 +4,8 @@ const isDevelopment = process.env.ENVIRONMENT === 'development';
 const apiUpstream = process.env.API_UPSTREAM ?? 'http://156.67.25.40/his';
 
 const nextConfig: NextConfig = {
+  // AGENTS.md is maintained by hand; stop `next dev` from appending its own block.
+  agentRules: false,
   experimental: {
     agentUpgrade: 'security',
   },
