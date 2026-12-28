@@ -8,11 +8,15 @@ import { urgentReminderText, visitedUrls } from '@/components/notifications/catc
 import { claimCatchUp } from '@/components/notifications/catch-up-session';
 import { dismissUrgentReminder, showNotificationToast, showUrgentReminder } from '@/helpers/notification-toast';
 import { useNotificationSummary, useUnreadMessageCount } from '@/hooks';
+import type { IUser } from '@/interfaces';
 import { useAuth } from '@/providers';
 
 const REMINDER_MS = 15 * 60_000;
 // Admins pick a role here first; the catch-up waits for the first page of real work.
 const ROLE_CHOOSER_PATH = '/';
+
+// The first-time welcome tour (components/learn/welcome-tour.tsx) goes first; the catch-up follows once it is done.
+const welcomeTourPending = (user: IUser | null) => Boolean(user && !user.onboardedAt && !user.mustResetPassword);
 
 /**
  * The bell opens the catch-up panel. It also opens it by itself once per sign-in when anything is unread,
@@ -67,7 +71,9 @@ export default function NotificationsBell() {
   }, [open, hasUrgent, openPanel]);
 
   const catchUpUserId =
-    summary && unreadMessages !== undefined && pathname !== ROLE_CHOOSER_PATH ? user?.id : undefined;
+    summary && unreadMessages !== undefined && pathname !== ROLE_CHOOSER_PATH && !welcomeTourPending(user)
+      ? user?.id
+      : undefined;
   const badge = unread > 99 ? '99+' : unread > 0 ? String(unread) : null;
   const label = ['Notifications', badge && `${badge} unread`, hasUrgent && `${urgent} urgent`]
     .filter(Boolean)
