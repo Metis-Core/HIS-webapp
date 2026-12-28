@@ -6,11 +6,14 @@ One page per role. Everything below is how the system behaves after Sprints 1 to
 
 - **Messages.** The Messages link in the side bar lets you talk to any colleague. Use **New** to find someone. **New** also lists teams (Reception, Nurses, Doctors, Laboratory, Pharmacy, Accounts, Administration): a message to a team reaches everyone on duty in it, and anyone there can read it and reply to the team or privately to the sender. Doctors and nurses also have **Message Laboratory** or **Message Pharmacy** on the lab, imaging and prescription tabs, and **Message a team about this visit** on the visit page, which links the message to the patient. A badge shows unread messages, and the person you write to also gets a notification that opens the conversation. On a patient's visit page, **Message Dr ... about this patient** starts a message linked to that visit.
 - **Your status.** The chip in the top bar shows Available, Busy, On leave or Out of office. Click it to change.
-  - Busy needs a length of time (30 min to 4 hours). You return to Available by yourself when it ends.
+  - Busy needs a length of time: 30 minutes, 1 hour, 2 hours or the rest of the day. You return to Available by yourself when it ends.
   - Leave and Out of office take a first and last day. Plan them ahead; you return automatically after the last day. Leave the last day empty to stay away until you mark yourself available.
   - "End now" or "Cancel" on a planned period undoes it.
 - **Passwords.** At least 10 characters with a letter and a number. Common passwords are refused. Changing it signs you out everywhere else.
 - **Lists.** Every list is paged with Previous and Next, newest first.
+- **Learning centre.** **Learning centre** in the side bar has a step-by-step guide for every part of the system, with screenshots and short screen recordings. It opens on **Your path**, the guides for your role in the order to learn them. **Search lessons** finds a lesson by what you want to do, for example "record a payment" or "verify a result". Click **Mark as done** on a lesson to track your progress. Your progress is kept on this computer only.
+- **Help on every screen.** The **?** button in the top bar opens the guide for the screen you are on.
+- **Welcome tour.** The first time you sign in, a short tour shows where things are for your role. **Skip tour** closes it, and it does not come back by itself. Open it again from the Learning centre with **Replay welcome tour**.
 
 ## Reception
 
@@ -85,14 +88,16 @@ Dispense from the waiting queue. A patient leaves the pharmacy queue only when e
 ## Accounts
 
 - **Invoices** are itemised by department. Paying is done by recording payments; a charge becomes paid only when the invoice is fully paid.
+- **Adjust** an unpaid line when a patient asks for a lower price: enter the new unit price and the reason. A service, lab test, imaging or procedure cannot go below its lowest price in **Services**, and cannot be discounted at all if no lowest price is set. Medicines and items entered by hand can be set to any price. Prices can always be raised. The invoice and its PDF show the original price, the reason and who changed it.
 - **Void** a wrong payment with a reason. It stays in the ledger marked void.
 - **Day close-out**: at the end of the day, check the totals by method, count the cash drawer, close the day. A closed day cannot take new payments or voids. Only an administrator can reopen it.
 
 ## Administrators and managers
 
-- **Users → Availability** shows every staff account, including ones that have not signed in yet or are suspended (marked with their account status). Filter by role or search by name, and change anyone's status.
+- **Users → Availability** opens on **Calendar**: one row per staff member, with each day coloured by status (Available, Busy, On leave, Out of office). **Week** shows each status with its icon and name; **Month** shows the icon, and pointing at a day shows the details. **Day** shows the hours, and **List** lists every period. Move with **Earlier**, **Today** and **Later**, or pick a date. The **Staff**, **Role** and **Department** column headers have filters like a spreadsheet: tick the people, roles or departments to show. **Status** in the toolbar shows only people with that status in the dates on screen. Accounts that have not signed in yet or are suspended are hidden until you tick **Include accounts that aren't active**, and then show as Not working. Click a day in someone's row to plan leave or time out of office for them, starting that day. **Right now** shows who is around at this moment and lets you change anyone's status.
 - Suspending or deleting a doctor moves their waiting patients to other doctors immediately.
-- **Imaging & procedures → Catalogue** is where you add or edit what can be ordered: price, patient preparation and the result template. Only active entries appear in the doctor's picker.
+- **Services** is the price list for everything the facility bills: general services, lab tests, imaging and procedures. Filter by type, category and status, or search by name or code. Administrators add and edit general services there, and set the price and **lowest price** of any item (typing a maximum discount % fills in the lowest price). Leave the lowest price blank to keep a price fixed.
+- **Imaging & procedures → Catalogue** and **Lab → Tests catalogue** are where you add lab tests, imaging and procedures and set them up: patient preparation, sample type and the result template. Only active entries appear in the doctor's picker.
 - **Management** shows visits, money received and owed, waiting times by department, clinical activity, the live queue and each doctor's workload.
 - Settings that need a decision are environment variables on the API: `PASSWORD_MIN_LENGTH` (8 to 32, default 10), `ATTACHMENTS_DIR`, `CORS_ORIGINS`, `TRUST_PROXY`.
 

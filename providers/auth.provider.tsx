@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { forgetCatchUp } from '@/components/notifications/catch-up-session';
 import type { IAuthContext, IAuthState, ILoginDto, IUser } from '@/interfaces';
 import { AuthStatusEnum, UserRoleEnum } from '@/enum';
 import authService from '@/helpers/auth.service';
@@ -93,6 +94,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (options?: { allDevices?: boolean }) => {
       await authService.logout(options?.allDevices);
       viewAsRole(null);
+      forgetCatchUp();
       setState({ status: AuthStatusEnum.UNAUTHENTICATED, user: null, error: null });
       router.replace('/auth');
     },

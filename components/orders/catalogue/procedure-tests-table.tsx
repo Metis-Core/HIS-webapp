@@ -1,7 +1,8 @@
 import { FaXRay } from 'react-icons/fa';
-import { EmptyState, Pill } from '@/components';
-import { LINK, TD, TH } from '@/components/lab/page/lab-filters';
-import { PillVariantEnum } from '@/enum';
+import { EmptyState } from '@/components';
+import { CatalogueRowActions, CatalogueStatusPill } from '@/components/lab/tests/catalogue-editor';
+import DataTable from '@/components/tables/data-table';
+import { formatUGX } from '@/helpers/format';
 import type { IProcedureTest } from '@/interfaces';
 import { CATEGORY_LABEL } from '../order-format';
 
@@ -22,66 +23,50 @@ export default function ProcedureTestsTable({
   onDelete,
   onToggleActive,
 }: ProcedureTestsTableProps) {
-  if (tests.length === 0) {
-    return searching ? (
-      <EmptyState message="Nothing matches your search" icon={FaXRay} />
-    ) : (
-      <EmptyState
-        message="No imaging or procedures yet"
-        icon={FaXRay}
-        actionLabel="Add the first one"
-        onAction={onAdd}
-      />
-    );
-  }
   return (
-    <table className="w-full text-left">
-      <thead className="border-b border-line bg-surface text-ink-muted">
-        <tr>
-          <th className={TH}>Code</th>
-          <th className={TH}>Name</th>
-          <th className={TH}>Category</th>
-          <th className={TH}>Template</th>
-          <th className={TH}>Price</th>
-          <th className={TH}>Status</th>
-          <th className={`${TH} text-right`}>Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        {tests.map((test) => (
-          <tr key={test.id} className="border-b border-line last:border-0">
-            <td className={`${TD} font-mono text-xs text-ink`}>{test.code}</td>
-            <td className={`${TD} text-sm font-medium text-ink`}>{test.name}</td>
-            <td className={`${TD} text-sm text-ink-muted`}>{CATEGORY_LABEL[test.category]}</td>
-            <td className={`${TD} text-xs text-ink-muted`}>
-              {test.resultSchema?.fields?.length ? `${test.resultSchema.fields.length} fields` : 'Notes only'}
-            </td>
-            <td className={`${TD} text-sm tabular-nums text-ink`}>UGX {Number(test.price).toLocaleString()}</td>
-            <td className={TD}>
-              <Pill variant={test.isActive ? PillVariantEnum.SUCCESS : PillVariantEnum.DEFAULT}>
-                {test.isActive ? 'active' : 'inactive'}
-              </Pill>
-            </td>
-            <td className={`${TD} text-right`}>
-              <div className="flex justify-end gap-2">
-                <button type="button" onClick={() => onToggleActive(test)} className={LINK}>
-                  {test.isActive ? 'Deactivate' : 'Activate'}
-                </button>
-                <button type="button" onClick={() => onEdit(test)} className={LINK}>
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onDelete(test)}
-                  className="text-xs font-medium text-critical hover:opacity-80"
-                >
-                  Delete
-                </button>
-              </div>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <DataTable
+      caption="Imaging and procedure catalogue"
+      rows={tests}
+      rowKey={(test) => test.id}
+      empty={
+        searching ? (
+          <EmptyState message="Nothing matches your search" icon={FaXRay} />
+        ) : (
+          <EmptyState
+            message="No imaging or procedures yet"
+            icon={FaXRay}
+            actionLabel="Add the first one"
+            onAction={onAdd}
+          />
+        )
+      }
+      columns={[
+        { key: 'code', header: 'Code', className: 'font-mono text-xs text-ink', cell: (test) => test.code },
+        { key: 'name', header: 'Name', className: 'font-medium text-ink', cell: (test) => test.name },
+        {
+          key: 'category',
+          header: 'Category',
+          className: 'text-ink-muted',
+          cell: (test) => CATEGORY_LABEL[test.category],
+        },
+        {
+          key: 'template',
+          header: 'Template',
+          className: 'text-xs text-ink-muted',
+          cell: (test) =>
+            test.resultSchema?.fields?.length ? `${test.resultSchema.fields.length} fields` : 'Notes only',
+        },
+        { key: 'price', header: 'Price', className: 'tabular-nums text-ink', cell: (test) => formatUGX(test.price) },
+        { key: 'status', header: 'Status', cell: (test) => <CatalogueStatusPill active={test.isActive} /> },
+        {
+          key: 'actions',
+          header: 'Actions',
+          align: 'right',
+          cell: (test) => (
+            <CatalogueRowActions entry={test} onToggleActive={onToggleActive} onEdit={onEdit} onDelete={onDelete} />
+          ),
+        },
+      ]}
+    />
   );
 }

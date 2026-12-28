@@ -3,6 +3,7 @@ export enum AuthEndpointEnum {
   REFRESH = '/auth/refresh',
   LOGOUT = '/auth/logout',
   ME = '/auth/me',
+  ONBOARDING = '/auth/me/onboarding',
   CHANGE_PASSWORD = '/auth/change-password',
   PASSWORD_POLICY = '/auth/password-policy',
 }

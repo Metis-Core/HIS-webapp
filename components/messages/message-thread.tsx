@@ -6,12 +6,10 @@ import { toast } from 'sonner';
 import { Button } from '@/components';
 import { ButtonVariantEnum } from '@/enum';
 import { extractErrorMessage } from '@/helpers/errors';
+import { formatDateTime } from '@/helpers/format';
 import type { IMessage } from '@/interfaces';
 
 const MAX_LENGTH = 2000;
-
-const clock = (iso: string | Date) =>
-  new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 interface MessageThreadProps {
   title: string;
@@ -100,7 +98,7 @@ export default function MessageThread({
                   </Link>
                 )}
                 <p className={`mt-1 text-[10px] ${mine ? 'text-white/70' : 'text-ink-muted'}`}>
-                  {clock(message.createdAt)}
+                  {formatDateTime(message.createdAt)}
                 </p>
               </div>
             </div>

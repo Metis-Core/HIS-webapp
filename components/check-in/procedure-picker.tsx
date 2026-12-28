@@ -3,12 +3,13 @@
 import { FaTimes } from 'react-icons/fa';
 import RemoteSearchSelect from '@/components/inputs/remote-search-select';
 import { CATEGORY_LABEL } from '@/components/orders/order-format';
+import { formatUGX } from '@/helpers/format';
 import { PICKER_PAGE_SIZE } from '@/helpers/pagination';
 import { procedureTestsService } from '@/helpers/procedure-tests.service';
 import type { IOption, IProcedureTest } from '@/interfaces';
 
 const toOption = (test: IProcedureTest): IOption => ({
-  label: `${test.name} · ${CATEGORY_LABEL[test.category]} · UGX ${test.price.toLocaleString('en-US')}`,
+  label: `${test.name} · ${CATEGORY_LABEL[test.category]} · ${formatUGX(test.price)}`,
   value: test.id,
 });
 const buildUrl = (search: string) =>

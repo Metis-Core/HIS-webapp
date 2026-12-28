@@ -42,7 +42,8 @@ interface TriageDrawerProps {
   prefillPatientId?: string;
   prefillVisitId?: string;
   onClose: () => void;
-  onSave: (payload: ICreateTriageDto | IUpdateTriageDto, id?: string) => Promise<void>;
+  /** Resolves true once saved; the drawer stays open after a failure so nothing typed is lost. */
+  onSave: (payload: ICreateTriageDto | IUpdateTriageDto, id?: string) => Promise<boolean>;
 }
 
 const acuityOptions: IOption[] = Object.values(TriageAcuityEnum).map((v) => ({
@@ -138,8 +139,7 @@ export default function TriageDrawer({
         allergiesNoted: values.allergiesNoted.trim() || undefined,
         assessmentNotes: values.assessmentNotes.trim() || undefined,
       };
-      await onSave(payload, triage?.id);
-      onClose();
+      if (await onSave(payload, triage?.id)) onClose();
     } finally {
       setBusy(false);
     }

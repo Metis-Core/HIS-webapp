@@ -2,16 +2,18 @@
 
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { FaFilePdf } from 'react-icons/fa';
+import { FaFilePdf, FaTag } from 'react-icons/fa';
 import { Button, Input, Modal } from '@/components';
-import { ButtonVariantEnum, PaymentStatusEnum } from '@/enum';
+import { ButtonVariantEnum, ChargeStatusEnum, PaymentStatusEnum } from '@/enum';
 import { extractErrorMessage } from '@/helpers/errors';
 import { ledgerService } from '@/helpers/ledger.service';
 import { useInvoice, useLedgerRefresh } from '@/hooks';
 import { Drawer } from '@/components';
-import type { IPayment } from '@/interfaces';
+import type { IPayment, IVisitCharge } from '@/interfaces';
+import AdjustPriceModal from './adjust-price.modal';
 import { InvoiceStatusPill, PaymentStatusPill } from './billing-pills';
-import { formatDateTime, formatUGX, METHOD_LABEL } from './billing-format';
+import { maxDiscountPercent, METHOD_LABEL } from './billing-format';
+import { formatDateTime, formatUGX } from '@/helpers/format';
 import RecordPaymentForm from './record-payment.form';
 
 interface InvoiceDrawerProps {
@@ -79,6 +81,7 @@ function VoidModal({ payment, onClose }: { payment: IPayment | null; onClose: ()
 export default function InvoiceDrawer({ invoiceId, onClose, canVoid }: InvoiceDrawerProps) {
   const { details } = useInvoice(invoiceId);
   const [voiding, setVoiding] = useState<IPayment | null>(null);
+  const [adjusting, setAdjusting] = useState<IVisitCharge | null>(null);
   const invoice = details?.invoice;
   const patient = invoice?.patient;
 
@@ -130,14 +133,40 @@ export default function InvoiceDrawer({ invoiceId, onClose, canVoid }: InvoiceDr
                   <ul className="divide-y divide-line">
                     {group.items.map((item) => (
                       <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
-                        <span className={item.status === 'waived' ? 'text-ink-muted line-through' : 'text-ink'}>
-                          {item.description}
-                          {item.status === 'waived' && <span className="ml-2 no-underline">(waived)</span>}
+                        <span className="flex min-w-0 flex-col">
+                          <span className={item.status === 'waived' ? 'text-ink-muted line-through' : 'text-ink'}>
+                            {item.description}
+                            {item.status === 'waived' && <span className="ml-2 no-underline">(waived)</span>}
+                          </span>
+                          {item.unitPrice !== item.listUnitPrice && (
+                            <span
+                              className="flex items-center gap-1 text-xs text-ink-muted"
+                              title={item.priceAdjustmentReason ?? undefined}
+                            >
+                              <FaTag aria-hidden className={item.unitPrice < item.listUnitPrice ? 'text-normal' : ''} />
+                              {item.unitPrice < item.listUnitPrice
+                                ? `${maxDiscountPercent(item.listUnitPrice, item.unitPrice)}% off ${item.listUnitPrice.toLocaleString('en-US')}`
+                                : `Raised from ${item.listUnitPrice.toLocaleString('en-US')}`}
+                              {item.priceAdjustmentReason && ` · ${item.priceAdjustmentReason}`}
+                              {item.priceAdjustedBy && ` · ${item.priceAdjustedBy.username}`}
+                            </span>
+                          )}
                         </span>
-                        <span className="shrink-0 tabular-nums text-ink-muted">
-                          {item.unitPrice === 0
-                            ? 'Free'
-                            : `${item.quantity} × ${item.unitPrice.toLocaleString('en-US')} = ${item.amount.toLocaleString('en-US')}`}
+                        <span className="flex shrink-0 items-center gap-3">
+                          <span className="tabular-nums text-ink-muted">
+                            {item.unitPrice === 0
+                              ? 'Free'
+                              : `${item.quantity} × ${item.unitPrice.toLocaleString('en-US')} = ${item.amount.toLocaleString('en-US')}`}
+                          </span>
+                          {item.status === ChargeStatusEnum.PENDING && (
+                            <button
+                              type="button"
+                              onClick={() => setAdjusting(item)}
+                              className="text-xs font-medium text-primary hover:text-primary-hover"
+                            >
+                              Adjust
+                            </button>
+                          )}
                         </span>
                       </li>
                     ))}
@@ -218,6 +247,7 @@ export default function InvoiceDrawer({ invoiceId, onClose, canVoid }: InvoiceDr
         </div>
       )}
       <VoidModal payment={voiding} onClose={() => setVoiding(null)} />
+      <AdjustPriceModal charge={adjusting} onClose={() => setAdjusting(null)} />
     </Drawer>
   );
 }

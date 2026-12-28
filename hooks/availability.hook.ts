@@ -5,6 +5,7 @@ import { AvailabilityEndpointEnum, DoctorEndpointEnum } from '@/enum';
 import { availabilityService } from '@/helpers/availability.service';
 import { pageInfo } from '@/helpers/pagination';
 import type {
+  IAvailabilityCalendarFilters,
   IAvailabilityOverview,
   IDoctorFilters,
   IDoctorSummary,
@@ -12,6 +13,7 @@ import type {
   ISetAvailabilityDto,
   IStaffAvailability,
   IStaffAvailabilityFilters,
+  IStaffCalendarRow,
 } from '@/interfaces';
 
 const REFRESH_MS = 60_000;
@@ -49,6 +51,15 @@ export function useStaffAvailability(filters: IStaffAvailabilityFilters = {}) {
     refreshInterval: REFRESH_MS,
   });
   return { staff: data?.items ?? [], pagination: pageInfo(data, filters.limit), isLoading, error };
+}
+
+/** Staff with their busy and away periods across a date range, for the availability calendar. */
+export function useAvailabilityCalendar(filters: IAvailabilityCalendarFilters) {
+  const { data, error, isLoading } = useSWR<IPagination<IStaffCalendarRow>>(availabilityService.calendarUrl(filters), {
+    keepPreviousData: true,
+    refreshInterval: REFRESH_MS,
+  });
+  return { rows: data?.items ?? [], pagination: pageInfo(data, filters.limit), isLoading, error };
 }
 
 export function useDoctors(filters: IDoctorFilters = {}, enabled = true) {

@@ -3,7 +3,19 @@
 import { useMemo, useState } from 'react';
 import { FaBoxes, FaExclamationTriangle, FaPlus } from 'react-icons/fa';
 import { toast } from 'sonner';
-import { Button, Dropdown, EmptyState, Input, PageHeader, Pagination, Pill, Stats, Tabs } from '@/components';
+import {
+  Button,
+  DataTable,
+  Dropdown,
+  EmptyState,
+  Input,
+  PageHeader,
+  Pagination,
+  Pill,
+  RowAction,
+  Stats,
+  Tabs,
+} from '@/components';
 import InventoryItemDrawer from '@/components/drawers/inventory-item.drawer';
 import StockMovementDrawer from '@/components/drawers/stock-movement.drawer';
 import {
@@ -15,8 +27,9 @@ import {
   StatVariantEnum,
   UserRoleEnum,
 } from '@/enum';
-import { extractErrorMessage } from '@/helpers/errors';
+import { formatDay, formatTimestamp } from '@/helpers/format';
 import { formatStockQuantity } from '@/helpers/inventory.format';
+import { toastPromise } from '@/helpers/toast';
 import {
   useInventoryItems,
   useInventoryStock,
@@ -31,6 +44,7 @@ import {
 import { inventoryItemsService } from '@/helpers/inventory.service';
 import { MAX_PAGE_SIZE } from '@/helpers/pagination';
 import type { ICreateInventoryItemDto, IInventoryItem, IOption, IUpdateInventoryItemDto } from '@/interfaces';
+import { useConfirm } from '@/providers';
 
 type TabId = 'items' | 'stock' | 'low' | 'transactions' | 'stores';
 
@@ -42,6 +56,7 @@ export default function InventoryPage() {
   const [selected, setSelected] = useState<IInventoryItem | null>(null);
   const [stockItem, setStockItem] = useState<IInventoryItem | null>(null);
   const roles = useRoles();
+  const confirm = useConfirm();
 
   // Every tab pages on the server and keeps its own page in the URL.
   const itemsList = usePagedSearch('itemsPage');
@@ -113,30 +128,30 @@ export default function InventoryPage() {
 
   const save = async (payload: ICreateInventoryItemDto | IUpdateInventoryItemDto, id?: string) => {
     if (id) {
-      await toast
-        .promise(updateItem(id, payload), {
+      return (
+        await toastPromise(updateItem(id, payload), {
           loading: 'Saving…',
           success: 'Item updated',
-          error: (e) => extractErrorMessage(e, "Couldn't save — retry"),
+          error: "Couldn't save — retry",
         })
-        .unwrap();
-    } else {
-      await toast
-        .promise(createItem(payload as ICreateInventoryItemDto), {
-          loading: 'Creating…',
-          success: 'Item created',
-          error: (e) => extractErrorMessage(e, "Couldn't create — retry"),
-        })
-        .unwrap();
+      ).ok;
     }
+    return (
+      await toastPromise(createItem(payload as ICreateInventoryItemDto), {
+        loading: 'Creating…',
+        success: 'Item created',
+        error: "Couldn't create — retry",
+      })
+    ).ok;
   };
 
   const remove = async (i: IInventoryItem) => {
-    if (!confirm(`Remove ${i.name}?`)) return;
-    await toast.promise(removeItem(i.id), {
+    const ok = await confirm({ title: `Remove ${i.name}?`, confirmLabel: 'Remove item', danger: true });
+    if (!ok) return;
+    await toastPromise(removeItem(i.id), {
       loading: 'Removing…',
       success: 'Item removed',
-      error: (e) => extractErrorMessage(e, "Couldn't remove — retry"),
+      error: "Couldn't remove — retry",
     });
   };
 
@@ -194,86 +209,70 @@ export default function InventoryPage() {
             />
           ) : (
             <div className="overflow-hidden rounded-lg border border-line bg-surface-raised">
-              <table className="w-full text-left">
-                <thead className="border-b border-line bg-surface text-ink-muted">
-                  <tr>
-                    <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">SKU</th>
-                    <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Name</th>
-                    <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Type</th>
-                    <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">On hand</th>
-                    <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Pack</th>
-                    <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Reorder at</th>
-                    <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Status</th>
-                    {(canManage || canAdjustStock) && (
-                      <th className="px-4 py-2.5 text-right text-xs font-medium uppercase tracking-wide">Actions</th>
-                    )}
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((i) => {
-                    const onHand = onHandByItem.get(i.id) ?? 0;
-                    const low = i.isActive && onHand <= i.minStockLevel;
-                    return (
-                      <tr key={i.id} className="border-b border-line last:border-0">
-                        <td className="px-4 py-3 font-mono text-xs text-ink">{i.sku}</td>
-                        <td className="px-4 py-3 text-sm font-medium text-ink">{i.name}</td>
-                        <td className="px-4 py-3 text-sm capitalize text-ink-muted">{i.type}</td>
-                        <td className="px-4 py-3 text-sm tabular-nums text-ink">
-                          {low ? (
-                            <Pill variant={PillVariantEnum.WARNING} icon={<FaExclamationTriangle aria-hidden />}>
-                              {formatStockQuantity(onHand, i)}
-                            </Pill>
-                          ) : (
-                            formatStockQuantity(onHand, i)
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-sm text-ink-muted">
-                          {i.packSize > 1 ? `${i.packSize} ${i.unitOfMeasure} / ${i.packUnit}` : i.unitOfMeasure}
-                        </td>
-                        <td className="px-4 py-3 text-sm tabular-nums text-ink-muted">{i.minStockLevel}</td>
-                        <td className="px-4 py-3">
-                          <Pill variant={i.isActive ? PillVariantEnum.SUCCESS : PillVariantEnum.DEFAULT}>
-                            {i.isActive ? 'active' : 'inactive'}
-                          </Pill>
-                        </td>
-                        {(canManage || canAdjustStock) && (
-                          <td className="px-4 py-3 text-right">
-                            <div className="flex justify-end gap-3">
-                              {canAdjustStock && (
-                                <button
-                                  type="button"
-                                  onClick={() => setStockItem(i)}
-                                  className="text-xs font-medium text-primary hover:text-primary-hover"
-                                >
-                                  Add / adjust stock
-                                </button>
-                              )}
-                              {canManage && (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() => openEdit(i)}
-                                    className="text-xs font-medium text-primary hover:text-primary-hover"
-                                  >
-                                    Edit
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => remove(i)}
-                                    className="text-xs font-medium text-critical hover:opacity-80"
-                                  >
-                                    Delete
-                                  </button>
-                                </>
-                              )}
-                            </div>
-                          </td>
+              <DataTable
+                rows={items}
+                rowKey={(i) => i.id}
+                columns={[
+                  { key: 'sku', header: 'SKU', className: 'font-mono text-xs text-ink', cell: (i) => i.sku },
+                  { key: 'name', header: 'Name', className: 'font-medium text-ink', cell: (i) => i.name },
+                  { key: 'type', header: 'Type', className: 'capitalize text-ink-muted', cell: (i) => i.type },
+                  {
+                    key: 'onHand',
+                    header: 'On hand',
+                    className: 'tabular-nums text-ink',
+                    cell: (i) => {
+                      const onHand = onHandByItem.get(i.id) ?? 0;
+                      return i.isActive && onHand <= i.minStockLevel ? (
+                        <Pill variant={PillVariantEnum.WARNING} icon={<FaExclamationTriangle aria-hidden />}>
+                          {formatStockQuantity(onHand, i)}
+                        </Pill>
+                      ) : (
+                        formatStockQuantity(onHand, i)
+                      );
+                    },
+                  },
+                  {
+                    key: 'pack',
+                    header: 'Pack',
+                    className: 'text-ink-muted',
+                    cell: (i) =>
+                      i.packSize > 1 ? `${i.packSize} ${i.unitOfMeasure} / ${i.packUnit}` : i.unitOfMeasure,
+                  },
+                  {
+                    key: 'reorder',
+                    header: 'Reorder at',
+                    className: 'tabular-nums text-ink-muted',
+                    cell: (i) => i.minStockLevel,
+                  },
+                  {
+                    key: 'status',
+                    header: 'Status',
+                    cell: (i) => (
+                      <Pill variant={i.isActive ? PillVariantEnum.SUCCESS : PillVariantEnum.DEFAULT}>
+                        {i.isActive ? 'active' : 'inactive'}
+                      </Pill>
+                    ),
+                  },
+                  (canManage || canAdjustStock) && {
+                    key: 'actions',
+                    header: 'Actions',
+                    align: 'right',
+                    cell: (i) => (
+                      <div className="flex justify-end gap-3">
+                        {canAdjustStock && <RowAction onClick={() => setStockItem(i)}>Add / adjust stock</RowAction>}
+                        {canManage && (
+                          <>
+                            <RowAction onClick={() => openEdit(i)}>Edit</RowAction>
+                            <RowAction danger onClick={() => remove(i)}>
+                              Delete
+                            </RowAction>
+                          </>
                         )}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                      </div>
+                    ),
+                  },
+                ]}
+              />
               <Pagination {...itemsPagination} onPageChange={itemsList.setPage} label="Item pages" />
             </div>
           )}
@@ -292,59 +291,50 @@ export default function InventoryPage() {
             />
           ) : (
             <div className="overflow-hidden rounded-lg border border-line bg-surface-raised">
-              <table className="w-full text-left">
-                <thead className="border-b border-line bg-surface text-ink-muted">
-                  <tr>
-                    <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Store</th>
-                    <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Item</th>
-                    <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Available</th>
-                    <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Reorder at</th>
-                    <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Last restock</th>
-                    {canAdjustStock && <th className="px-4 py-2.5" />}
-                  </tr>
-                </thead>
-                <tbody>
-                  {stock.map((s) => {
-                    const low = s.item != null && s.quantity <= s.item.minStockLevel;
-                    return (
-                      <tr key={s.id} className="border-b border-line last:border-0">
-                        <td className="px-4 py-3 text-sm text-ink">{s.store?.name ?? '—'}</td>
-                        <td className="px-4 py-3 text-sm text-ink">
-                          {s.item ? `${s.item.name} (${s.item.sku})` : '—'}
-                        </td>
-                        <td className="px-4 py-3 text-sm tabular-nums text-ink">
-                          {low ? (
-                            <Pill variant={PillVariantEnum.WARNING} icon={<FaExclamationTriangle aria-hidden />}>
-                              {formatStockQuantity(s.quantity, s.item)} · {s.quantity === 0 ? 'out' : 'low'}
-                            </Pill>
-                          ) : (
-                            formatStockQuantity(s.quantity, s.item)
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-sm tabular-nums text-ink-muted">
-                          {s.item?.minStockLevel ?? '—'}
-                        </td>
-                        <td className="px-4 py-3 text-xs text-ink-muted tabular-nums">
-                          {s.lastRestockedAt ? new Date(s.lastRestockedAt).toLocaleDateString() : '—'}
-                        </td>
-                        {canAdjustStock && (
-                          <td className="px-4 py-3 text-right">
-                            {s.item && (
-                              <button
-                                type="button"
-                                onClick={() => setStockItem(s.item!)}
-                                className="text-xs font-medium text-primary hover:text-primary-hover"
-                              >
-                                Add / adjust
-                              </button>
-                            )}
-                          </td>
-                        )}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              <DataTable
+                rows={stock}
+                rowKey={(s) => s.id}
+                columns={[
+                  { key: 'store', header: 'Store', className: 'text-ink', cell: (s) => s.store?.name ?? '—' },
+                  {
+                    key: 'item',
+                    header: 'Item',
+                    className: 'text-ink',
+                    cell: (s) => (s.item ? `${s.item.name} (${s.item.sku})` : '—'),
+                  },
+                  {
+                    key: 'available',
+                    header: 'Available',
+                    className: 'tabular-nums text-ink',
+                    cell: (s) =>
+                      s.item != null && s.quantity <= s.item.minStockLevel ? (
+                        <Pill variant={PillVariantEnum.WARNING} icon={<FaExclamationTriangle aria-hidden />}>
+                          {formatStockQuantity(s.quantity, s.item)} · {s.quantity === 0 ? 'out' : 'low'}
+                        </Pill>
+                      ) : (
+                        formatStockQuantity(s.quantity, s.item)
+                      ),
+                  },
+                  {
+                    key: 'reorder',
+                    header: 'Reorder at',
+                    className: 'tabular-nums text-ink-muted',
+                    cell: (s) => s.item?.minStockLevel ?? '—',
+                  },
+                  {
+                    key: 'restocked',
+                    header: 'Last restock',
+                    className: 'text-xs text-ink-muted tabular-nums',
+                    cell: (s) => (s.lastRestockedAt ? formatDay(s.lastRestockedAt) : '—'),
+                  },
+                  canAdjustStock && {
+                    key: 'actions',
+                    header: '',
+                    align: 'right',
+                    cell: (s) => s.item && <RowAction onClick={() => setStockItem(s.item!)}>Add / adjust</RowAction>,
+                  },
+                ]}
+              />
               <Pagination {...stockPagination} onPageChange={stockList.setPage} label="Stock pages" />
             </div>
           )}
@@ -356,42 +346,37 @@ export default function InventoryPage() {
           <EmptyState message="No low-stock alerts" icon={FaBoxes} />
         ) : (
           <div className="overflow-hidden rounded-lg border border-line bg-surface-raised">
-            <table className="w-full text-left">
-              <thead className="border-b border-line bg-surface text-ink-muted">
-                <tr>
-                  <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Store</th>
-                  <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Item</th>
-                  <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">On hand</th>
-                  <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Reorder at</th>
-                  {canAdjustStock && <th className="px-4 py-2.5" />}
-                </tr>
-              </thead>
-              <tbody>
-                {lowStock.map((s) => (
-                  <tr key={s.id} className="border-b border-line last:border-0">
-                    <td className="px-4 py-3 text-sm text-ink">{s.store?.name ?? '—'}</td>
-                    <td className="px-4 py-3 text-sm text-ink">{s.item ? `${s.item.name} (${s.item.sku})` : '—'}</td>
-                    <td className="px-4 py-3 text-sm tabular-nums text-critical">
-                      {formatStockQuantity(s.quantity, s.item)}
-                    </td>
-                    <td className="px-4 py-3 text-sm tabular-nums text-ink-muted">{s.item?.minStockLevel ?? '—'}</td>
-                    {canAdjustStock && (
-                      <td className="px-4 py-3 text-right">
-                        {s.item && (
-                          <button
-                            type="button"
-                            onClick={() => setStockItem(s.item!)}
-                            className="text-xs font-medium text-primary hover:text-primary-hover"
-                          >
-                            Restock
-                          </button>
-                        )}
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <DataTable
+              rows={lowStock}
+              rowKey={(s) => s.id}
+              columns={[
+                { key: 'store', header: 'Store', className: 'text-ink', cell: (s) => s.store?.name ?? '—' },
+                {
+                  key: 'item',
+                  header: 'Item',
+                  className: 'text-ink',
+                  cell: (s) => (s.item ? `${s.item.name} (${s.item.sku})` : '—'),
+                },
+                {
+                  key: 'onHand',
+                  header: 'On hand',
+                  className: 'tabular-nums text-critical',
+                  cell: (s) => formatStockQuantity(s.quantity, s.item),
+                },
+                {
+                  key: 'reorder',
+                  header: 'Reorder at',
+                  className: 'tabular-nums text-ink-muted',
+                  cell: (s) => s.item?.minStockLevel ?? '—',
+                },
+                canAdjustStock && {
+                  key: 'actions',
+                  header: '',
+                  align: 'right',
+                  cell: (s) => s.item && <RowAction onClick={() => setStockItem(s.item!)}>Restock</RowAction>,
+                },
+              ]}
+            />
             <Pagination {...lowPagination} onPageChange={setLowPage} label="Low stock pages" />
           </div>
         ))}
@@ -401,49 +386,65 @@ export default function InventoryPage() {
           <EmptyState message="No transactions yet" icon={FaBoxes} />
         ) : (
           <div className="overflow-hidden rounded-lg border border-line bg-surface-raised">
-            <table className="w-full text-left">
-              <thead className="border-b border-line bg-surface text-ink-muted">
-                <tr>
-                  <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Date</th>
-                  <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Store</th>
-                  <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Item</th>
-                  <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Type</th>
-                  <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Qty</th>
-                  <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Batch</th>
-                  <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Expiry</th>
-                  <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Balance</th>
-                </tr>
-              </thead>
-              <tbody>
-                {transactions.map((t) => {
-                  const expired = t.expiryDate ? new Date(t.expiryDate) < new Date() : false;
-                  const negative = NEGATIVE_TYPES.has(t.type);
-                  return (
-                    <tr key={t.id} className="border-b border-line last:border-0">
-                      <td className="px-4 py-3 text-xs text-ink-muted tabular-nums">
-                        {new Date(t.createdAt).toLocaleString()}
-                      </td>
-                      <td className="px-4 py-3 text-sm text-ink">{t.store?.name ?? '—'}</td>
-                      <td className="px-4 py-3 text-sm text-ink">{t.item?.name ?? '—'}</td>
-                      <td className="px-4 py-3 text-sm capitalize text-ink-muted">
-                        {t.type.replaceAll('_', ' ').toLowerCase()}
-                      </td>
-                      <td className={`px-4 py-3 text-sm tabular-nums ${negative ? 'text-critical' : 'text-ink'}`}>
+            <DataTable
+              rows={transactions}
+              rowKey={(t) => t.id}
+              columns={[
+                {
+                  key: 'date',
+                  header: 'Date',
+                  className: 'text-xs text-ink-muted tabular-nums',
+                  cell: (t) => formatTimestamp(t.createdAt),
+                },
+                { key: 'store', header: 'Store', className: 'text-ink', cell: (t) => t.store?.name ?? '—' },
+                { key: 'item', header: 'Item', className: 'text-ink', cell: (t) => t.item?.name ?? '—' },
+                {
+                  key: 'type',
+                  header: 'Type',
+                  className: 'capitalize text-ink-muted',
+                  cell: (t) => t.type.replaceAll('_', ' ').toLowerCase(),
+                },
+                {
+                  key: 'qty',
+                  header: 'Qty',
+                  className: 'tabular-nums',
+                  cell: (t) => {
+                    const negative = NEGATIVE_TYPES.has(t.type);
+                    return (
+                      <span className={negative ? 'text-critical' : 'text-ink'}>
                         {negative ? '−' : '+'}
                         {t.quantity}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-xs text-ink-muted">{t.batchNumber ?? '—'}</td>
-                      <td
-                        className={`px-4 py-3 text-xs tabular-nums ${expired ? 'font-semibold text-critical' : 'text-ink-muted'}`}
-                      >
+                      </span>
+                    );
+                  },
+                },
+                {
+                  key: 'batch',
+                  header: 'Batch',
+                  className: 'font-mono text-xs text-ink-muted',
+                  cell: (t) => t.batchNumber ?? '—',
+                },
+                {
+                  key: 'expiry',
+                  header: 'Expiry',
+                  className: 'text-xs tabular-nums',
+                  cell: (t) => {
+                    const expired = t.expiryDate ? new Date(t.expiryDate) < new Date() : false;
+                    return (
+                      <span className={expired ? 'font-semibold text-critical' : 'text-ink-muted'}>
                         {t.expiryDate ?? '—'}
-                      </td>
-                      <td className="px-4 py-3 text-sm tabular-nums text-ink">{t.runningBalance}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                      </span>
+                    );
+                  },
+                },
+                {
+                  key: 'balance',
+                  header: 'Balance',
+                  className: 'tabular-nums text-ink',
+                  cell: (t) => t.runningBalance,
+                },
+              ]}
+            />
             <Pagination {...txPagination} onPageChange={setTxPage} label="Transaction pages" />
           </div>
         ))}
@@ -479,29 +480,28 @@ function StoresPanel({ canManage }: { canManage: boolean }) {
       toast.error('Store name is required');
       return;
     }
-    await toast
-      .promise(
-        createStore({
-          name: name.trim(),
-          type,
-          department: (department || undefined) as DepartmentEnum | undefined,
-        }),
-        {
-          loading: 'Creating store…',
-          success: 'Store created',
-          error: (e) => extractErrorMessage(e, "Couldn't create store — retry"),
-        },
-      )
-      .unwrap();
+    const result = await toastPromise(
+      createStore({
+        name: name.trim(),
+        type,
+        department: (department || undefined) as DepartmentEnum | undefined,
+      }),
+      {
+        loading: 'Creating store…',
+        success: 'Store created',
+        error: "Couldn't create store — retry",
+      },
+    );
+    if (!result.ok) return;
     setName('');
     setDepartment('');
   };
 
   const toggle = async (id: string, isActive: boolean) => {
-    await toast.promise(updateStore(id, { isActive: !isActive }), {
+    await toastPromise(updateStore(id, { isActive: !isActive }), {
       loading: 'Saving…',
       success: isActive ? 'Store deactivated' : 'Store activated',
-      error: (e) => extractErrorMessage(e, "Couldn't update store — retry"),
+      error: "Couldn't update store — retry",
     });
   };
 
@@ -512,7 +512,7 @@ function StoresPanel({ canManage }: { canManage: boolean }) {
           className="grid grid-cols-1 items-end gap-3 rounded-lg border border-line bg-surface-raised p-4 md:grid-cols-4"
           onSubmit={(e) => {
             e.preventDefault();
-            add().catch(() => undefined);
+            void add();
           }}
         >
           <Input
@@ -544,44 +544,39 @@ function StoresPanel({ canManage }: { canManage: boolean }) {
         <EmptyState message="No stores yet" icon={FaBoxes} />
       ) : (
         <div className="overflow-hidden rounded-lg border border-line bg-surface-raised">
-          <table className="w-full text-left">
-            <thead className="border-b border-line bg-surface text-ink-muted">
-              <tr>
-                <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Name</th>
-                <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Type</th>
-                <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Department</th>
-                <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Status</th>
-                {canManage && <th className="px-4 py-2.5" />}
-              </tr>
-            </thead>
-            <tbody>
-              {stores.map((s) => (
-                <tr key={s.id} className="border-b border-line last:border-0">
-                  <td className="px-4 py-3 text-sm font-medium text-ink">{s.name}</td>
-                  <td className="px-4 py-3 text-sm text-ink-muted">{s.type}</td>
-                  <td className="px-4 py-3 text-sm capitalize text-ink-muted">
-                    {s.department ? s.department.replaceAll('_', ' ') : '—'}
-                  </td>
-                  <td className="px-4 py-3">
-                    <Pill variant={s.isActive ? PillVariantEnum.SUCCESS : PillVariantEnum.DEFAULT}>
-                      {s.isActive ? 'active' : 'inactive'}
-                    </Pill>
-                  </td>
-                  {canManage && (
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => toggle(s.id, s.isActive)}
-                        className="text-xs font-medium text-primary hover:text-primary-hover"
-                      >
-                        {s.isActive ? 'Deactivate' : 'Activate'}
-                      </button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable
+            rows={stores}
+            rowKey={(s) => s.id}
+            columns={[
+              { key: 'name', header: 'Name', className: 'font-medium text-ink', cell: (s) => s.name },
+              { key: 'type', header: 'Type', className: 'text-ink-muted', cell: (s) => s.type },
+              {
+                key: 'department',
+                header: 'Department',
+                className: 'capitalize text-ink-muted',
+                cell: (s) => (s.department ? s.department.replaceAll('_', ' ') : '—'),
+              },
+              {
+                key: 'status',
+                header: 'Status',
+                cell: (s) => (
+                  <Pill variant={s.isActive ? PillVariantEnum.SUCCESS : PillVariantEnum.DEFAULT}>
+                    {s.isActive ? 'active' : 'inactive'}
+                  </Pill>
+                ),
+              },
+              canManage && {
+                key: 'actions',
+                header: '',
+                align: 'right',
+                cell: (s) => (
+                  <RowAction onClick={() => toggle(s.id, s.isActive)}>
+                    {s.isActive ? 'Deactivate' : 'Activate'}
+                  </RowAction>
+                ),
+              },
+            ]}
+          />
           <Pagination {...pagination} onPageChange={setPage} label="Store pages" />
         </div>
       )}

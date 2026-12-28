@@ -1,8 +1,10 @@
 'use client';
+import { useId } from 'react';
 import type { IInputProps } from '@/interfaces';
 
 export default function Input({ label, error, className = '', id, required, ...props }: IInputProps) {
-  const inputId = id || props.name;
+  const generatedId = useId();
+  const inputId = id || props.name || generatedId;
   return (
     <div className="flex w-full flex-col gap-1.5">
       {label && (

@@ -1,6 +1,7 @@
 export enum ServiceEndpointEnum {
   BASE = '/services',
   CONSULTATION_FEE = '/services/consultation-fee',
+  PRICE_LIST = '/price-list',
 }
 
 export enum PatientEndpointEnum {

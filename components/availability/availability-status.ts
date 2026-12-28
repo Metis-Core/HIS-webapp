@@ -1,6 +1,7 @@
 import type { IconType } from 'react-icons';
 import { FaCheckCircle, FaClock, FaPlaneDeparture, FaUmbrellaBeach } from 'react-icons/fa';
 import { AvailabilityStatusEnum, PillVariantEnum } from '@/enum';
+import { formatDateTime } from '@/helpers/format';
 
 export const AVAILABILITY_LABEL: Record<AvailabilityStatusEnum, string> = {
   [AvailabilityStatusEnum.AVAILABLE]: 'Available',
@@ -23,10 +24,31 @@ export const AVAILABILITY_ICON: Record<AvailabilityStatusEnum, IconType> = {
   [AvailabilityStatusEnum.OUT_OF_OFFICE]: FaPlaneDeparture,
 };
 
-export const formatWhen = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+/** Calendar fills; every status keeps its icon as well, so colour is never the only cue. */
+export const AVAILABILITY_CELL: Record<AvailabilityStatusEnum, string> = {
+  [AvailabilityStatusEnum.AVAILABLE]: 'bg-normal-soft text-normal',
+  [AvailabilityStatusEnum.BUSY]: 'bg-watch-soft text-watch',
+  [AvailabilityStatusEnum.ON_LEAVE]: 'bg-info-soft text-info',
+  [AvailabilityStatusEnum.OUT_OF_OFFICE]: 'bg-line text-ink',
+};
 
-export const formatUntil = (iso: string | null) => (iso ? `until ${formatWhen(iso)}` : 'until marked available');
+/** Solid marker for a status that lasts only part of a day. */
+export const AVAILABILITY_ACCENT: Record<AvailabilityStatusEnum, string> = {
+  [AvailabilityStatusEnum.AVAILABLE]: 'bg-normal',
+  [AvailabilityStatusEnum.BUSY]: 'bg-watch',
+  [AvailabilityStatusEnum.ON_LEAVE]: 'bg-info',
+  [AvailabilityStatusEnum.OUT_OF_OFFICE]: 'bg-ink-muted',
+};
+
+/** Leading edge of a timeline bar. */
+export const AVAILABILITY_EDGE: Record<AvailabilityStatusEnum, string> = {
+  [AvailabilityStatusEnum.AVAILABLE]: 'border-normal',
+  [AvailabilityStatusEnum.BUSY]: 'border-watch',
+  [AvailabilityStatusEnum.ON_LEAVE]: 'border-info',
+  [AvailabilityStatusEnum.OUT_OF_OFFICE]: 'border-ink-muted',
+};
+
+export const formatUntil = (iso: string | null) => (iso ? `until ${formatDateTime(iso)}` : 'until marked available');
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
@@ -34,8 +56,8 @@ export const formatShortUntil = (iso: string | null) => {
   if (!iso) return null;
   const end = new Date(iso);
   return sameDay(end, new Date())
-    ? end.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
-    : end.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    ? end.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+    : end.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 };
 
 export function describeAvailability(status: AvailabilityStatusEnum, until: string | null): string {

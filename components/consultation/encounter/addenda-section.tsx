@@ -2,11 +2,10 @@
 
 import { useState } from 'react';
 import { format } from 'date-fns';
-import { toast } from 'sonner';
 import { Button, Input, Pagination } from '@/components';
 import { ButtonVariantEnum } from '@/enum';
 import consultationsService from '@/helpers/consultations.service';
-import { extractErrorMessage } from '@/helpers/errors';
+import { toastPromise } from '@/helpers/toast';
 import { useConsultationAddenda } from '@/hooks';
 
 interface AddendaSectionProps {
@@ -25,18 +24,15 @@ export default function AddendaSection({ consultationId, canAdd }: AddendaSectio
     if (!body.trim()) return;
     setBusy(true);
     try {
-      await toast
-        .promise(consultationsService.addAddendum(consultationId, { body: body.trim() }), {
-          loading: 'Adding addendum…',
-          success: 'Addendum added',
-          error: (err) => extractErrorMessage(err, "Couldn't add — retry"),
-        })
-        .unwrap();
+      const { ok } = await toastPromise(consultationsService.addAddendum(consultationId, { body: body.trim() }), {
+        loading: 'Adding addendum…',
+        success: 'Addendum added',
+        error: "Couldn't add — retry",
+      });
+      if (!ok) return;
       setBody('');
       setPage(1);
       await mutate();
-    } catch {
-      // The toast already reported the failure.
     } finally {
       setBusy(false);
     }

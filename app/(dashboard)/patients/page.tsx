@@ -4,21 +4,21 @@ import { Suspense, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { FaPlus, FaProcedures, FaUserInjured } from 'react-icons/fa';
 import { format } from 'date-fns';
-import { toast } from 'sonner';
-import { Button, Pagination, PatientDrawer, Tabs } from '@/components';
+import { Button, DataTable, Pagination, PatientDrawer, Tabs } from '@/components';
 import CheckInDrawer from '@/components/check-in/check-in.drawer';
 import TriageWorkspace from '@/components/queue/triage-workspace';
 import { ButtonVariantEnum, ModalDrawerModeEnum } from '@/enum';
 import type { IPatientFilters, PatientFormValues } from '@/interfaces';
 import type { IPatient } from '@/interfaces/patient.interface';
-import { unwrapData } from '@/helpers/envelope';
+import { patientFullName } from '@/data/patients';
 import { extractErrorMessage } from '@/helpers/errors';
 import { toPatientPayload } from '@/helpers/patients.service';
 import { roleInGroup } from '@/helpers/role-groups';
+import { toastPromise } from '@/helpers/toast';
 import { useDebouncedValue, usePatients, useUrlPage } from '@/hooks';
-import { useAuth } from '@/providers';
+import { useAuth, useConfirm } from '@/providers';
 import PatientsFilter, { type PatientsFilterValue } from './components/filter';
-import PatientRow from './components/patient-row';
+import { patientColumns } from './components/patient-columns';
 
 const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -59,6 +59,7 @@ export default function PatientsPage() {
 
 function PatientsView() {
   const { effectiveRole } = useAuth();
+  const confirm = useConfirm();
   const searchParams = useSearchParams();
   const canTriage = roleInGroup(effectiveRole, 'FRONT_DESK_CLINICAL');
   const canDelete = roleInGroup(effectiveRole, 'ADMINS');
@@ -106,43 +107,42 @@ function PatientsView() {
     setSelected(null);
   };
 
-  const handleDelete = async (id: string) => {
-    if (!window.confirm('Archive this patient? Their clinical records are kept.')) return;
-    try {
-      await toast
-        .promise(removePatient(id), {
-          loading: 'Archiving patient…',
-          success: 'Patient archived',
-          error: (err: unknown) => extractErrorMessage(err, "Couldn't archive — retry"),
-        })
-        .unwrap();
-    } catch {
-      // The toast already shows the reason.
-    }
+  const handleDelete = async (patient: IPatient) => {
+    const ok = await confirm({
+      title: `Archive ${patientFullName(patient)}?`,
+      message: 'Their clinical records are kept.',
+      confirmLabel: 'Archive patient',
+      danger: true,
+    });
+    if (!ok) return;
+    await toastPromise(removePatient(patient.id), {
+      loading: 'Archiving patient…',
+      success: 'Patient archived',
+      error: "Couldn't archive — retry",
+    });
   };
 
   const handleSave = async (values: PatientFormValues) => {
     const payload = toPatientPayload(values);
 
     if (drawerMode === ModalDrawerModeEnum.ADD) {
-      const created = await toast
-        .promise(createPatient(payload), {
-          loading: 'Registering patient…',
-          success: canCheckIn ? 'Patient registered — confirm check-in' : 'Patient registered',
-          error: (err: unknown) => extractErrorMessage(err, "Couldn't register — retry"),
-        })
-        .unwrap();
-      if (canCheckIn) setCheckInPatient(unwrapData(created));
+      const result = await toastPromise(createPatient(payload), {
+        loading: 'Registering patient…',
+        success: canCheckIn ? 'Patient registered — confirm check-in' : 'Patient registered',
+        error: "Couldn't register — retry",
+      });
+      if (!result.ok) return false;
+      if (canCheckIn) setCheckInPatient(result.value);
     } else if (drawerMode === ModalDrawerModeEnum.EDIT && selected) {
-      await toast
-        .promise(updatePatient(selected.id, payload), {
-          loading: 'Saving patient…',
-          success: 'Patient updated',
-          error: (err: unknown) => extractErrorMessage(err, "Couldn't save — retry"),
-        })
-        .unwrap();
+      const result = await toastPromise(updatePatient(selected.id, payload), {
+        loading: 'Saving patient…',
+        success: 'Patient updated',
+        error: "Couldn't save — retry",
+      });
+      if (!result.ok) return false;
     }
     closeDrawer();
+    return true;
   };
 
   return (
@@ -175,49 +175,27 @@ function PatientsView() {
           <PatientsFilter value={filters} onChange={changeFilters} />
 
           <div className="overflow-hidden rounded-lg border border-line bg-surface-raised">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left">
-                <thead className="border-b border-line bg-surface text-primary">
-                  <tr>
-                    <th className="px-6 py-2.5 text-xs font-medium uppercase tracking-wide">Patient</th>
-                    <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Contact</th>
-                    <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Location</th>
-                    <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Insurance</th>
-                    <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Type</th>
-                    <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Registered</th>
-                    <th className="px-4 py-2.5 text-right text-xs font-medium uppercase tracking-wide">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {patients.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="px-6 py-16 text-center">
-                        <div className="mx-auto flex max-w-sm flex-col items-center gap-2 text-ink-muted">
-                          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-surface">
-                            <FaUserInjured className="h-5 w-5" />
-                          </div>
-                          <p className="text-sm font-medium text-ink">
-                            {isLoading ? 'Loading patients…' : error ? "Couldn't load patients" : 'No patients found'}
-                          </p>
-                          <p className="text-xs">
-                            {error ? extractErrorMessage(error) : 'Try adjusting your filters or add a new patient.'}
-                          </p>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : (
-                    patients.map((patient) => (
-                      <PatientRow
-                        key={patient.id}
-                        patient={patient}
-                        onEdit={openEdit}
-                        onDelete={canDelete ? handleDelete : undefined}
-                      />
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              rows={patients}
+              rowKey={(patient) => patient.id}
+              rowClassName={() => 'group transition hover:bg-surface'}
+              columns={patientColumns({ onEdit: openEdit, onDelete: canDelete ? handleDelete : undefined })}
+              empty={
+                <div className="px-6 py-16 text-center">
+                  <div className="mx-auto flex max-w-sm flex-col items-center gap-2 text-ink-muted">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-surface">
+                      <FaUserInjured className="h-5 w-5" />
+                    </div>
+                    <p className="text-sm font-medium text-ink">
+                      {isLoading ? 'Loading patients…' : error ? "Couldn't load patients" : 'No patients found'}
+                    </p>
+                    <p className="text-xs">
+                      {error ? extractErrorMessage(error) : 'Try adjusting your filters or add a new patient.'}
+                    </p>
+                  </div>
+                </div>
+              }
+            />
             <Pagination
               page={page}
               limit={limit}

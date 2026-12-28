@@ -1,27 +1,34 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type { IModalProps } from '@/interfaces';
+import { isTopDialog, releaseScrollLock } from './top-dialog';
 
 export default function Modal({ open, onClose, title, children }: IModalProps) {
+  const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && isTopDialog(root.current)) onClose();
     };
     document.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
+      releaseScrollLock();
     };
   }, [open, onClose]);
 
   if (!open || typeof document === 'undefined') return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="presentation">
+    <div
+      ref={root}
+      data-dialog-root
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      role="presentation"
+    >
       <button type="button" aria-label="Close dialog" className="absolute inset-0 bg-black/40" onClick={onClose} />
       <section
         role="dialog"

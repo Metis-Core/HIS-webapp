@@ -119,9 +119,8 @@ export default function UserDrawer({ mode, user, onClose, onSave, onEdit }: IUse
           key={user?.id ?? 'new'}
           initialValues={initialValues}
           validationSchema={buildSchema(mode, minLength)}
-          onSubmit={(values, { resetForm }) => {
-            onSave(values);
-            resetForm();
+          onSubmit={async (values, { resetForm }) => {
+            if (await onSave(values)) resetForm();
           }}
           className="flex h-full flex-col gap-4"
         >

@@ -4,9 +4,11 @@ import { useState } from 'react';
 import { FaMoneyBillWave } from 'react-icons/fa';
 import { EmptyState, Input, Pagination } from '@/components';
 import Segmented from '@/components/inputs/segmented';
+import DataTable from '@/components/tables/data-table';
 import { PaymentMethodEnum } from '@/enum';
 import { useUrlPage, usePayments } from '@/hooks';
-import { formatDateTime, formatUGX, METHOD_LABEL, todayInput } from './billing-format';
+import { METHOD_LABEL } from './billing-format';
+import { formatDateTime, formatUGX, todayInput } from '@/helpers/format';
 import { PaymentStatusPill } from './billing-pills';
 import InvoiceDrawer from './invoice.drawer';
 
@@ -16,7 +18,6 @@ const METHODS: Array<{ value: MethodFilter; label: string }> = [
   { value: 'all', label: 'All' },
   ...Object.values(PaymentMethodEnum).map((value) => ({ value, label: METHOD_LABEL[value] })),
 ];
-const TH = 'px-4 py-2.5 text-xs font-medium uppercase tracking-wide';
 
 export default function PaymentsTab({ canVoid }: { canVoid: boolean }) {
   const [page, setPage] = useUrlPage('paymentPage');
@@ -75,51 +76,64 @@ export default function PaymentsTab({ canVoid }: { canVoid: boolean }) {
       {payments.length === 0 ? (
         <EmptyState message="No payments in this period" icon={FaMoneyBillWave} />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-line bg-surface-raised">
-          <table className="w-full text-left">
-            <thead className="border-b border-line bg-surface text-ink-muted">
-              <tr>
-                <th className={TH}>Receipt</th>
-                <th className={TH}>Patient</th>
-                <th className={TH}>Method</th>
-                <th className={TH}>Received</th>
-                <th className={`${TH} text-right`}>Amount</th>
-                <th className={TH}>Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {payments.map((payment) => (
-                <tr
-                  key={payment.id}
-                  onClick={() => setInvoiceId(payment.invoiceId)}
-                  className="cursor-pointer hover:bg-brand-soft/40"
-                >
-                  <td className="px-4 py-3 text-sm font-medium text-ink">
-                    <button type="button" onClick={() => setInvoiceId(payment.invoiceId)} className="text-left">
-                      {payment.receiptNumber}
-                    </button>
-                  </td>
-                  <td className="px-4 py-3 text-sm text-ink">
-                    {payment.invoice?.patient
-                      ? `${payment.invoice.patient.firstName} ${payment.invoice.patient.lastName}`
-                      : '—'}
-                  </td>
-                  <td className="px-4 py-3 text-sm text-ink-muted">
+        <div className="overflow-hidden rounded-lg border border-line bg-surface-raised">
+          <DataTable
+            caption="Payments"
+            rows={payments}
+            rowKey={(payment) => payment.id}
+            onRowClick={(payment) => setInvoiceId(payment.invoiceId)}
+            columns={[
+              {
+                key: 'receipt',
+                header: 'Receipt',
+                className: 'font-medium text-ink',
+                cell: (payment) => (
+                  <button type="button" onClick={() => setInvoiceId(payment.invoiceId)} className="text-left">
+                    {payment.receiptNumber}
+                  </button>
+                ),
+              },
+              {
+                key: 'patient',
+                header: 'Patient',
+                className: 'text-ink',
+                cell: (payment) =>
+                  payment.invoice?.patient
+                    ? `${payment.invoice.patient.firstName} ${payment.invoice.patient.lastName}`
+                    : '—',
+              },
+              {
+                key: 'method',
+                header: 'Method',
+                className: 'text-ink-muted',
+                cell: (payment) => (
+                  <>
                     {METHOD_LABEL[payment.method]}
                     {payment.reference && <span className="block text-xs">{payment.reference}</span>}
-                  </td>
-                  <td className="px-4 py-3 text-xs text-ink-muted">
+                  </>
+                ),
+              },
+              {
+                key: 'received',
+                header: 'Received',
+                className: 'text-xs text-ink-muted',
+                cell: (payment) => (
+                  <>
                     {formatDateTime(payment.receivedAt)}
                     <span className="block">{payment.receivedBy?.username}</span>
-                  </td>
-                  <td className="px-4 py-3 text-right text-sm tabular-nums text-ink">{formatUGX(payment.amount)}</td>
-                  <td className="px-4 py-3">
-                    <PaymentStatusPill status={payment.status} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </>
+                ),
+              },
+              {
+                key: 'amount',
+                header: 'Amount',
+                align: 'right',
+                className: 'tabular-nums text-ink',
+                cell: (payment) => formatUGX(payment.amount),
+              },
+              { key: 'status', header: 'Status', cell: (payment) => <PaymentStatusPill status={payment.status} /> },
+            ]}
+          />
           <Pagination {...pagination} onPageChange={setPage} label="Payment pages" />
         </div>
       )}

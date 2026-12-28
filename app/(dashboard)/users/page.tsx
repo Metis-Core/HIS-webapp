@@ -2,14 +2,27 @@
 
 import { useState } from 'react';
 import { FaPlus, FaUserClock, FaUsersCog } from 'react-icons/fa';
-import { toast } from 'sonner';
-import { Button, EmptyState, Input, PageHeader, Pagination, Pill, Stats, Tabs, UserDrawer } from '@/components';
-import StaffAvailabilityPanel from '@/components/availability/staff-availability-panel';
+import {
+  Button,
+  DataTable,
+  EmptyState,
+  Input,
+  PageHeader,
+  Pagination,
+  Pill,
+  RowAction,
+  Stats,
+  Tabs,
+  UserDrawer,
+} from '@/components';
+import AvailabilityAdmin from '@/components/availability/availability-admin';
 import { ButtonVariantEnum, ModalDrawerModeEnum, PillVariantEnum, StatVariantEnum, UserStatusEnum } from '@/enum';
 import { useListTotal, usePagedSearch, useUsers } from '@/hooks';
+import { toastPromise } from '@/helpers/toast';
 import usersService from '@/helpers/users.service';
 import type { ICreateUserDto, IUpdateUserDto, IUser, UserFormValues } from '@/interfaces';
 import { DepartmentEnum, UserRoleEnum } from '@/enum/user.enum';
+import { useConfirm } from '@/providers';
 
 const statusVariant: Record<UserStatusEnum, PillVariantEnum> = {
   [UserStatusEnum.ACTIVE]: PillVariantEnum.SUCCESS,
@@ -21,6 +34,7 @@ const statusVariant: Record<UserStatusEnum, PillVariantEnum> = {
 type TabId = 'accounts' | 'availability';
 
 export default function UsersPage() {
+  const confirm = useConfirm();
   const [tab, setTab] = useState<TabId>('accounts');
   const [drawerMode, setDrawerMode] = useState<ModalDrawerModeEnum | null>(null);
   const [selected, setSelected] = useState<IUser | null>(null);
@@ -62,26 +76,26 @@ export default function UsersPage() {
       department: values.department as DepartmentEnum,
       status: values.status as UserStatusEnum,
     };
-    if (selected) {
-      const { password, ...rest } = payload;
-      await toast.promise(updateUser(selected.id, password ? payload : rest), {
-        loading: 'Saving user…',
-        success: 'User updated',
-        error: "Couldn't save — retry",
-      });
-    } else {
-      await toast.promise(createUser(payload as ICreateUserDto), {
-        loading: 'Creating user…',
-        success: 'User created',
-        error: "Couldn't create — retry",
-      });
-    }
-    closeDrawer();
+    const { password, ...rest } = payload;
+    const result = selected
+      ? await toastPromise(updateUser(selected.id, password ? payload : rest), {
+          loading: 'Saving user…',
+          success: 'User updated',
+          error: "Couldn't save — retry",
+        })
+      : await toastPromise(createUser(payload as ICreateUserDto), {
+          loading: 'Creating user…',
+          success: 'User created',
+          error: "Couldn't create — retry",
+        });
+    if (result.ok) closeDrawer();
+    return result.ok;
   };
 
   const remove = async (u: IUser) => {
-    if (!confirm(`Remove ${u.username}?`)) return;
-    await toast.promise(removeUser(u.id), {
+    const ok = await confirm({ title: `Remove ${u.username}?`, confirmLabel: 'Remove user', danger: true });
+    if (!ok) return;
+    await toastPromise(removeUser(u.id), {
       loading: 'Removing…',
       success: 'User removed',
       error: "Couldn't remove — retry",
@@ -111,7 +125,7 @@ export default function UsersPage() {
         onChange={setTab}
       />
 
-      {tab === 'availability' && <StaffAvailabilityPanel canManage />}
+      {tab === 'availability' && <AvailabilityAdmin />}
 
       {tab === 'accounts' && (
         <>
@@ -130,53 +144,48 @@ export default function UsersPage() {
             )
           ) : (
             <div className="overflow-hidden rounded-lg border border-line bg-surface-raised">
-              <table className="w-full text-left">
-                <thead className="border-b border-line bg-surface text-ink-muted">
-                  <tr>
-                    <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Username</th>
-                    <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Email</th>
-                    <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Role</th>
-                    <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Department</th>
-                    <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Status</th>
-                    <th className="px-4 py-2.5 text-right text-xs font-medium uppercase tracking-wide">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {users.map((u) => (
-                    <tr key={u.id} className="border-b border-line last:border-0">
-                      <td className="px-4 py-3 text-sm font-medium text-ink">{u.username}</td>
-                      <td className="px-4 py-3 text-sm text-ink-muted">{u.email}</td>
-                      <td className="px-4 py-3 text-sm capitalize text-ink">{u.role.replaceAll('_', ' ')}</td>
-                      <td className="px-4 py-3 text-sm capitalize text-ink-muted">
-                        {u.department?.replaceAll('_', ' ') ?? '—'}
-                      </td>
-                      <td className="px-4 py-3">
-                        <Pill variant={statusVariant[u.status] ?? PillVariantEnum.DEFAULT}>
-                          {u.status.replaceAll('_', ' ')}
-                        </Pill>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="flex justify-end gap-3">
-                          <button
-                            type="button"
-                            onClick={() => openEdit(u)}
-                            className="text-xs font-medium text-primary hover:text-primary-hover"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => remove(u)}
-                            className="text-xs font-medium text-critical hover:opacity-80"
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <DataTable
+                rows={users}
+                rowKey={(u) => u.id}
+                columns={[
+                  { key: 'username', header: 'Username', className: 'font-medium text-ink', cell: (u) => u.username },
+                  { key: 'email', header: 'Email', className: 'text-ink-muted', cell: (u) => u.email },
+                  {
+                    key: 'role',
+                    header: 'Role',
+                    className: 'capitalize text-ink',
+                    cell: (u) => u.role.replaceAll('_', ' '),
+                  },
+                  {
+                    key: 'department',
+                    header: 'Department',
+                    className: 'capitalize text-ink-muted',
+                    cell: (u) => u.department?.replaceAll('_', ' ') ?? '—',
+                  },
+                  {
+                    key: 'status',
+                    header: 'Status',
+                    cell: (u) => (
+                      <Pill variant={statusVariant[u.status] ?? PillVariantEnum.DEFAULT}>
+                        {u.status.replaceAll('_', ' ')}
+                      </Pill>
+                    ),
+                  },
+                  {
+                    key: 'actions',
+                    header: 'Actions',
+                    align: 'right',
+                    cell: (u) => (
+                      <div className="flex justify-end gap-3">
+                        <RowAction onClick={() => openEdit(u)}>Edit</RowAction>
+                        <RowAction danger onClick={() => remove(u)}>
+                          Delete
+                        </RowAction>
+                      </div>
+                    ),
+                  },
+                ]}
+              />
               <Pagination {...pagination} onPageChange={setPage} label="Users pages" />
             </div>
           )}

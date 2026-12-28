@@ -3,13 +3,12 @@
 import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { format } from 'date-fns';
-import { toast } from 'sonner';
 import { FaEdit, FaShieldAlt } from 'react-icons/fa';
 import { Button, PatientDrawer } from '@/components';
 import { ButtonVariantEnum, ModalDrawerModeEnum } from '@/enum';
 import { api } from '@/helpers/axios';
-import { extractErrorMessage } from '@/helpers/errors';
 import { toPatientPayload } from '@/helpers/patients.service';
+import { toastPromise } from '@/helpers/toast';
 import { usePatient } from '@/hooks';
 import type { PatientFormValues } from '@/interfaces';
 
@@ -49,13 +48,15 @@ export default function PatientOverviewPage() {
   }
 
   const handleSave = async (values: PatientFormValues) => {
-    await toast.promise(api.patch(`/patients/${patient.id}`, toPatientPayload(values)), {
+    const result = await toastPromise(api.patch(`/patients/${patient.id}`, toPatientPayload(values)), {
       loading: 'Saving patient…',
       success: 'Patient updated',
-      error: (err) => extractErrorMessage(err, "Couldn't save — retry"),
+      error: "Couldn't save — retry",
     });
+    if (!result.ok) return false;
     await mutate();
     setDrawerMode(null);
+    return true;
   };
 
   return (

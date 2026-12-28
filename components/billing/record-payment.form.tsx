@@ -8,7 +8,8 @@ import { ButtonVariantEnum, PaymentMethodEnum } from '@/enum';
 import { extractErrorMessage } from '@/helpers/errors';
 import { ledgerService } from '@/helpers/ledger.service';
 import { useLedgerRefresh } from '@/hooks';
-import { formatUGX, METHOD_LABEL, REFERENCE_REQUIRED } from './billing-format';
+import { METHOD_LABEL, REFERENCE_REQUIRED } from './billing-format';
+import { formatUGX } from '@/helpers/format';
 
 const METHOD_OPTIONS = Object.values(PaymentMethodEnum).map((value) => ({ value, label: METHOD_LABEL[value] }));
 

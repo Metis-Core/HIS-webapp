@@ -3,14 +3,13 @@
 import { useState } from 'react';
 import { FaUserClock } from 'react-icons/fa';
 import { Dropdown, EmptyState, Input, Pagination, Pill } from '@/components';
+import DataTable, { RowAction } from '@/components/tables/data-table';
 import { PillVariantEnum, UserRoleEnum } from '@/enum';
 import { usePagedSearch, useStaffAvailability } from '@/hooks';
 import type { IOption, IStaffAvailability } from '@/interfaces';
 import AvailabilityDrawer from './availability.drawer';
 import AvailabilityPill from './availability-pill';
 import { formatUntil } from './availability-status';
-
-const TH = 'px-4 py-2.5 text-xs font-medium uppercase tracking-wide';
 
 const ALL_ROLES: IOption = { label: 'All roles', value: '' };
 const roleOptions: IOption[] = [
@@ -56,46 +55,45 @@ export default function StaffAvailabilityPanel({ canManage }: { canManage: boole
         <EmptyState message="No staff match your search" icon={FaUserClock} />
       ) : (
         <div className="overflow-hidden rounded-lg border border-line bg-surface-raised">
-          <table className="w-full text-left">
-            <thead className="border-b border-line bg-surface text-ink-muted">
-              <tr>
-                <th className={TH}>Staff</th>
-                <th className={TH}>Role</th>
-                <th className={TH}>Availability</th>
-                <th className={TH}>Back</th>
-                {canManage && <th className={`${TH} text-right`}>Actions</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {staff.map((member) => (
-                <tr key={member.id} className="border-b border-line last:border-0">
-                  <td className="px-4 py-3 text-sm font-medium text-ink">{member.username}</td>
-                  <td className="px-4 py-3 text-sm capitalize text-ink-muted">{member.role.replaceAll('_', ' ')}</td>
-                  <td className="px-4 py-3">
+          <DataTable
+            caption="Staff availability"
+            rows={staff}
+            rowKey={(member) => member.id}
+            columns={[
+              { key: 'staff', header: 'Staff', className: 'font-medium text-ink', cell: (member) => member.username },
+              {
+                key: 'role',
+                header: 'Role',
+                className: 'capitalize text-ink-muted',
+                cell: (member) => member.role.replaceAll('_', ' '),
+              },
+              {
+                key: 'availability',
+                header: 'Availability',
+                cell: (member) => (
+                  <>
                     <AvailabilityPill status={member.availability} />
                     {member.accountStatus !== 'active' && (
                       <Pill variant={PillVariantEnum.DEFAULT}>{member.accountStatus.replaceAll('_', ' ')}</Pill>
                     )}
                     {member.note && <p className="mt-1 text-xs text-ink-muted">{member.note}</p>}
-                  </td>
-                  <td className="px-4 py-3 text-xs text-ink-muted">
-                    {member.availability === 'available' ? '—' : formatUntil(member.until)}
-                  </td>
-                  {canManage && (
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setSelected(member)}
-                        className="text-xs font-medium text-primary hover:text-primary-hover"
-                      >
-                        Change
-                      </button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </>
+                ),
+              },
+              {
+                key: 'back',
+                header: 'Back',
+                className: 'text-xs text-ink-muted',
+                cell: (member) => (member.availability === 'available' ? '—' : formatUntil(member.until)),
+              },
+              canManage && {
+                key: 'actions',
+                header: 'Actions',
+                align: 'right',
+                cell: (member) => <RowAction onClick={() => setSelected(member)}>Change</RowAction>,
+              },
+            ]}
+          />
           <Pagination {...pagination} onPageChange={setPage} label="Staff availability pages" />
         </div>
       )}

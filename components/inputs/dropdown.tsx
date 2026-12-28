@@ -81,9 +81,14 @@ export default function Dropdown({
 
   return (
     <div className="flex w-full flex-col gap-1">
-      {label && <label className="text-xs font-medium text-ink-muted">{label}</label>}
+      {label && (
+        <label htmlFor={`${instanceId}-input`} className="text-xs font-medium text-ink-muted">
+          {label}
+        </label>
+      )}
       <Select
         instanceId={instanceId}
+        inputId={`${instanceId}-input`}
         options={options}
         value={value}
         onChange={(val) => onChange((val as ISelectProps['value']) ?? null)}

@@ -1,173 +1,332 @@
 'use client';
 
 import { useState } from 'react';
-import { FaConciergeBell, FaPlus } from 'react-icons/fa';
+import { FaConciergeBell, FaFlask, FaLock, FaPlus, FaProcedures, FaXRay } from 'react-icons/fa';
 import { toast } from 'sonner';
-import { Button, EmptyState, Input, PageHeader, Pagination, Pill, ServiceDrawer, Stats } from '@/components';
-import { ButtonVariantEnum, ModalDrawerModeEnum, PillVariantEnum, StatVariantEnum } from '@/enum';
-import { formatFee } from '@/components/billing/billing-format';
-import { useCheckIn, useListTotal, usePagedSearch, useServices } from '@/hooks';
+import {
+  Button,
+  DataTable,
+  Dropdown,
+  EmptyState,
+  Input,
+  PageHeader,
+  Pagination,
+  Pill,
+  RowAction,
+  ServiceDrawer,
+  Stats,
+} from '@/components';
+import { maxDiscountPercent, minimumPayload } from '@/components/billing/billing-format';
+import Segmented from '@/components/inputs/segmented';
+import { CATEGORY_OPTIONS, categoryLabel, KIND_LABEL } from '@/components/services/price-list-format';
+import PricingDrawer from '@/components/services/pricing.drawer';
+import { ModalDrawerModeEnum, PillVariantEnum, PriceListKindEnum, StatVariantEnum } from '@/enum';
+import { extractErrorMessage } from '@/helpers/errors';
+import { formatFee } from '@/helpers/format';
+import { priceListService } from '@/helpers/price-list.service';
+import { roleInGroup } from '@/helpers/role-groups';
 import servicesService from '@/helpers/services.service';
-import type { ICreateServiceDto, IService, IUpdateServiceDto, ServiceFormValues } from '@/interfaces';
+import { toastPromise } from '@/helpers/toast';
+import { useCheckIn, useListTotal, usePagedSearch, usePriceList } from '@/hooks';
+import { useAuth, useConfirm } from '@/providers';
+import type {
+  ICreateServiceDto,
+  IOption,
+  IPriceListItem,
+  IService,
+  IUpdatePricingDto,
+  IUpdateServiceDto,
+  ServiceFormValues,
+} from '@/interfaces';
+
+type KindFilter = PriceListKindEnum | 'all';
+type StatusFilter = 'all' | 'active' | 'inactive';
+
+const KIND_FILTERS: { value: KindFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: PriceListKindEnum.SERVICE, label: 'Services' },
+  { value: PriceListKindEnum.LAB, label: 'Lab' },
+  { value: PriceListKindEnum.IMAGING, label: 'Imaging' },
+  { value: PriceListKindEnum.PROCEDURE, label: 'Procedures' },
+];
+
+const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
+  { value: 'all', label: 'Any status' },
+  { value: 'active', label: 'Active' },
+  { value: 'inactive', label: 'Inactive' },
+];
+
+const countUrl = (kind: PriceListKindEnum) => priceListService.listUrl({ kind, limit: 1 });
 
 export default function ServicesPage() {
-  const [drawerMode, setDrawerMode] = useState<ModalDrawerModeEnum | null>(null);
-  const [selected, setSelected] = useState<IService | null>(null);
+  const { effectiveRole } = useAuth();
+  const canManage = roleInGroup(effectiveRole, 'ADMINS');
+  const confirm = useConfirm();
   const { page, setPage, search, setSearch, debouncedSearch } = usePagedSearch();
+  const [kind, setKind] = useState<KindFilter>('all');
+  const [category, setCategory] = useState('');
+  const [status, setStatus] = useState<StatusFilter>('all');
 
-  const { services, pagination, createService, updateService, removeService } = useServices({
+  const { items, pagination, isLoading, updatePricing, refreshAfter } = usePriceList({
     page,
     search: debouncedSearch,
+    kind: kind === 'all' ? undefined : kind,
+    category: category || undefined,
+    isActive: status === 'all' ? undefined : status === 'active',
   });
-  // Server-side counts and the coded fee, so the cards don't depend on which page is showing.
-  const activeCount = useListTotal(servicesService.buildListUrl({ isActive: true, limit: 1 }));
-  const inactiveCount = useListTotal(servicesService.buildListUrl({ isActive: false, limit: 1 }));
-  const allCount = useListTotal(servicesService.buildListUrl({ limit: 1 }));
+
+  const [serviceMode, setServiceMode] = useState<ModalDrawerModeEnum | null>(null);
+  const [selectedService, setSelectedService] = useState<IService | null>(null);
+  const [pricing, setPricing] = useState<IPriceListItem | null>(null);
+
+  const serviceCount = useListTotal(countUrl(PriceListKindEnum.SERVICE));
+  const labCount = useListTotal(countUrl(PriceListKindEnum.LAB));
+  const imagingCount = useListTotal(countUrl(PriceListKindEnum.IMAGING));
+  const procedureCount = useListTotal(countUrl(PriceListKindEnum.PROCEDURE));
   const { consultationFee } = useCheckIn();
 
   const stats = [
-    { label: 'Active services', value: activeCount, icon: FaConciergeBell, variant: StatVariantEnum.Green },
-    { label: 'Inactive', value: inactiveCount, icon: FaConciergeBell, variant: StatVariantEnum.Amber },
+    { label: 'General services', value: serviceCount, icon: FaConciergeBell, variant: StatVariantEnum.Green },
+    { label: 'Lab tests', value: labCount, icon: FaFlask, variant: StatVariantEnum.Emerald },
+    { label: 'Imaging', value: imagingCount, icon: FaXRay, variant: StatVariantEnum.Blue },
+    { label: 'Procedures', value: procedureCount, icon: FaProcedures, variant: StatVariantEnum.Amber },
     {
       label: 'Consultation fee',
       value: consultationFee ? formatFee(consultationFee.fee) : 'Not set',
       icon: FaConciergeBell,
       variant: StatVariantEnum.Blue,
     },
-    { label: 'Total', value: allCount, icon: FaConciergeBell, variant: StatVariantEnum.Emerald },
   ];
 
-  const openAdd = () => {
-    setSelected(null);
-    setDrawerMode(ModalDrawerModeEnum.ADD);
+  const categoryOptions: IOption[] = kind === 'all' ? [] : CATEGORY_OPTIONS[kind];
+  const filtering = Boolean(debouncedSearch) || kind !== 'all' || Boolean(category) || status !== 'all';
+
+  const changeKind = (next: KindFilter) => {
+    setKind(next);
+    setCategory('');
+    setPage(1);
   };
-  const openEdit = (s: IService) => {
-    setSelected(s);
-    setDrawerMode(ModalDrawerModeEnum.EDIT);
+  const changeCategory = (next: string) => {
+    setCategory(next);
+    setPage(1);
   };
-  const closeDrawer = () => {
-    setDrawerMode(null);
-    setSelected(null);
+  const changeStatus = (next: StatusFilter) => {
+    setStatus(next);
+    setPage(1);
   };
 
-  const save = async (values: ServiceFormValues) => {
+  const openNewService = () => {
+    setSelectedService(null);
+    setServiceMode(ModalDrawerModeEnum.ADD);
+  };
+  const openService = async (id: string) => {
+    try {
+      setSelectedService(await servicesService.getOne(id));
+      setServiceMode(ModalDrawerModeEnum.EDIT);
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Couldn't open the service — retry"));
+    }
+  };
+  const closeService = () => {
+    setServiceMode(null);
+    setSelectedService(null);
+  };
+
+  const saveService = async (values: ServiceFormValues) => {
     const payload: ICreateServiceDto | IUpdateServiceDto = {
       name: values.name.trim(),
       code: values.code.trim().toUpperCase() || undefined,
       fee: Number(values.fee),
+      minFee: minimumPayload(values.minFee),
       description: values.description.trim() || undefined,
       isActive: values.isActive,
     };
-    if (selected) {
-      await toast.promise(updateService(selected.id, payload), {
-        loading: 'Saving…',
-        success: 'Service updated',
-        error: "Couldn't save — retry",
-      });
-    } else {
-      await toast.promise(createService(payload as ICreateServiceDto), {
-        loading: 'Creating…',
-        success: 'Service created',
-        error: "Couldn't create — retry",
-      });
-    }
-    closeDrawer();
+    const { ok } = selectedService
+      ? await toastPromise(refreshAfter(servicesService.update(selectedService.id, payload)), {
+          loading: 'Saving…',
+          success: 'Service updated',
+          error: "Couldn't save — retry",
+        })
+      : await toastPromise(refreshAfter(servicesService.create(payload as ICreateServiceDto)), {
+          loading: 'Creating…',
+          success: 'Service created',
+          error: "Couldn't create — retry",
+        });
+    if (ok) closeService();
+    return ok;
   };
 
-  const remove = async (s: IService) => {
-    if (!confirm(`Remove ${s.name}?`)) return;
-    await toast.promise(removeService(s.id), {
+  const removeServiceItem = async (item: IPriceListItem) => {
+    const confirmed = await confirm({
+      title: `Remove ${item.name}?`,
+      message: 'It will no longer be billed or appear on the price list.',
+      confirmLabel: 'Remove service',
+      danger: true,
+    });
+    if (!confirmed) return;
+    await toastPromise(refreshAfter(servicesService.remove(item.id)), {
       loading: 'Removing…',
       success: 'Service removed',
       error: "Couldn't remove — retry",
     });
   };
 
+  const savePricing = async (item: IPriceListItem, dto: IUpdatePricingDto) =>
+    (
+      await toastPromise(updatePricing(item, dto), {
+        loading: 'Saving price…',
+        success: `${item.name} price saved`,
+        error: "Couldn't save the price — retry",
+      })
+    ).ok;
+
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        description="Billable services offered — consultation, procedures, admissions."
+        description="Everything the facility bills — general services, lab tests, imaging and procedures — with the lowest price each may be discounted to."
         action={
-          <Button type="button" variant={ButtonVariantEnum.PRIMARY} onClick={openAdd}>
-            <FaPlus className="text-xs" />
-            New service
-          </Button>
+          canManage ? (
+            <Button type="button" onClick={openNewService}>
+              <FaPlus className="text-xs" />
+              New service
+            </Button>
+          ) : undefined
         }
       />
 
       <Stats items={stats} />
 
-      <Input
-        className="max-w-sm"
-        placeholder="Search name"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-      />
+      <div className="flex flex-wrap items-end gap-3 rounded-lg border border-line bg-surface-raised p-4">
+        <Segmented label="Type" options={KIND_FILTERS} value={kind} onChange={changeKind} />
+        {categoryOptions.length > 0 && (
+          <div className="w-52">
+            <Dropdown
+              label="Category"
+              options={[{ label: 'All categories', value: '' }, ...categoryOptions]}
+              value={
+                categoryOptions.find((option) => option.value === category) ?? { label: 'All categories', value: '' }
+              }
+              onChange={(option) => changeCategory(String((option as IOption).value))}
+            />
+          </div>
+        )}
+        <Segmented label="Status" options={STATUS_FILTERS} value={status} onChange={changeStatus} />
+        <div className="ml-auto w-full max-w-xs">
+          <Input
+            label="Search"
+            placeholder="Name, code or abbreviation"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+      </div>
 
-      {services.length === 0 ? (
-        search.trim() ? (
-          <EmptyState message="No services match your search" icon={FaConciergeBell} />
+      {items.length === 0 ? (
+        filtering ? (
+          <EmptyState message="Nothing on the price list matches these filters" icon={FaConciergeBell} />
         ) : (
           <EmptyState
             message="No services yet"
             icon={FaConciergeBell}
-            actionLabel="Add first service"
-            onAction={openAdd}
+            actionLabel={canManage ? 'Add first service' : undefined}
+            onAction={canManage ? openNewService : undefined}
           />
         )
       ) : (
         <div className="overflow-hidden rounded-lg border border-line bg-surface-raised">
-          <table className="w-full text-left">
-            <thead className="border-b border-line bg-surface text-ink-muted">
-              <tr>
-                <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Name</th>
-                <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Description</th>
-                <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Fee</th>
-                <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Status</th>
-                <th className="px-4 py-2.5 text-right text-xs font-medium uppercase tracking-wide">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {services.map((s) => (
-                <tr key={s.id} className="border-b border-line last:border-0">
-                  <td className="px-4 py-3 text-sm font-medium text-ink">
-                    {s.name}
-                    {s.code && <span className="ml-2 font-mono text-[11px] text-ink-muted">{s.code}</span>}
-                  </td>
-                  <td className="px-4 py-3 text-sm text-ink-muted">{s.description ?? '—'}</td>
-                  <td className="px-4 py-3 text-sm tabular-nums text-ink">{formatFee(s.fee)}</td>
-                  <td className="px-4 py-3">
-                    <Pill variant={s.isActive ? PillVariantEnum.SUCCESS : PillVariantEnum.DEFAULT}>
-                      {s.isActive ? 'active' : 'inactive'}
-                    </Pill>
-                  </td>
-                  <td className="px-4 py-3 text-right">
+          <DataTable
+            caption="Price list"
+            rows={items}
+            rowKey={(item) => `${item.kind}-${item.id}`}
+            columns={[
+              {
+                key: 'name',
+                header: 'Name',
+                cell: (item) => (
+                  <div className="flex flex-col">
+                    <span className="font-medium text-ink">{item.name}</span>
+                    {(item.code || item.abbreviation) && (
+                      <span className="font-mono text-[11px] text-ink-muted">
+                        {[item.code, item.abbreviation].filter(Boolean).join(' · ')}
+                      </span>
+                    )}
+                  </div>
+                ),
+              },
+              {
+                key: 'type',
+                header: 'Type',
+                cell: (item) => <Pill variant={PillVariantEnum.DEFAULT}>{KIND_LABEL[item.kind]}</Pill>,
+              },
+              {
+                key: 'category',
+                header: 'Category',
+                className: 'text-ink-muted',
+                cell: (item) => categoryLabel(item.kind, item.category),
+              },
+              {
+                key: 'price',
+                header: 'Price',
+                className: 'tabular-nums text-ink',
+                cell: (item) => formatFee(item.price),
+              },
+              {
+                key: 'lowest',
+                header: 'Lowest price',
+                className: 'tabular-nums',
+                cell: (item) =>
+                  item.minPrice != null ? (
+                    <span className="text-ink">
+                      {formatFee(item.minPrice)}
+                      <span className="ml-1 text-xs text-ink-muted">
+                        (−{maxDiscountPercent(item.price, item.minPrice)}%)
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
+                      <FaLock aria-hidden /> Fixed
+                    </span>
+                  ),
+              },
+              {
+                key: 'status',
+                header: 'Status',
+                cell: (item) => (
+                  <Pill variant={item.isActive ? PillVariantEnum.SUCCESS : PillVariantEnum.DEFAULT}>
+                    {item.isActive ? 'active' : 'inactive'}
+                  </Pill>
+                ),
+              },
+              canManage && {
+                key: 'actions',
+                header: 'Actions',
+                align: 'right',
+                cell: (item) =>
+                  item.kind === PriceListKindEnum.SERVICE ? (
                     <div className="flex justify-end gap-3">
-                      <button
-                        type="button"
-                        onClick={() => openEdit(s)}
-                        className="text-xs font-medium text-primary hover:text-primary-hover"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => remove(s)}
-                        className="text-xs font-medium text-critical hover:opacity-80"
-                      >
+                      <RowAction onClick={() => void openService(item.id)}>Edit</RowAction>
+                      <RowAction danger onClick={() => void removeServiceItem(item)}>
                         Delete
-                      </button>
+                      </RowAction>
                     </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <Pagination {...pagination} onPageChange={setPage} label="Services pages" />
+                  ) : (
+                    <RowAction onClick={() => setPricing(item)}>Edit price</RowAction>
+                  ),
+              },
+            ]}
+          />
+          <Pagination {...pagination} loading={isLoading} onPageChange={setPage} label="Price list pages" />
         </div>
       )}
 
-      <ServiceDrawer mode={drawerMode} service={selected} onClose={closeDrawer} onSave={save} onEdit={openEdit} />
+      <ServiceDrawer
+        mode={serviceMode}
+        service={selectedService}
+        onClose={closeService}
+        onSave={saveService}
+        onEdit={(service) => void openService(service.id)}
+      />
+      <PricingDrawer item={pricing} onClose={() => setPricing(null)} onSave={savePricing} />
     </div>
   );
 }

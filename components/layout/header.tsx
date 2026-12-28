@@ -2,8 +2,10 @@
 
 import { useEffect, useRef } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { FaBars } from 'react-icons/fa';
+import { FaBars, FaQuestionCircle } from 'react-icons/fa';
+import { guideForPath } from '@/content/training/catalogue';
 import AvailabilityChip from '@/components/availability/availability-chip';
 import NotificationsBell from './notifications-bell';
 import { useAuth, useSidebar } from '@/providers';
@@ -21,6 +23,7 @@ export default function Header({ standalone = false }: { standalone?: boolean })
     if (standalone) return 'Home';
     const segment = pathname.split('/').filter(Boolean)[0];
     if (!segment) return 'Dashboard';
+    if (segment === 'learn') return 'Learning centre';
     return segment.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   };
 
@@ -73,6 +76,8 @@ export default function Header({ standalone = false }: { standalone?: boolean })
 
       {user && <AvailabilityChip />}
 
+      <HelpButton pathname={pathname} />
+
       <NotificationsBell />
 
       <details ref={menuRef} className="relative">
@@ -119,5 +124,21 @@ export default function Header({ standalone = false }: { standalone?: boolean })
         </div>
       </details>
     </header>
+  );
+}
+
+/** Opens the Learning centre guide for the current page. */
+function HelpButton({ pathname }: { pathname: string }) {
+  const guide = guideForPath(pathname);
+  const label = guide ? `Help and training: ${guide.module}` : 'Learning centre';
+  return (
+    <Link
+      href={guide ? `/learn/${guide.slug}` : '/learn'}
+      aria-label={label}
+      title={label}
+      className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted transition hover:bg-surface hover:text-ink"
+    >
+      <FaQuestionCircle aria-hidden className="h-4 w-4" />
+    </Link>
   );
 }

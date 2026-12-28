@@ -1,47 +1,24 @@
 'use client';
 
-import useSWR, { useSWRConfig } from 'swr';
+import useSWR from 'swr';
 import { UserEndpointEnum } from '@/enum';
 import usersService from '@/helpers/users.service';
-import type { ICreateUserDto, IPagination, IUpdateUserDto, IUser, IUserFilters } from '@/interfaces';
-import { pageInfo } from '@/helpers/pagination';
+import type { IUser, IUserFilters } from '@/interfaces';
+import { keyStartsWith, useCrudList } from './use-crud-list';
 
 export function useUsers(filters: IUserFilters = {}) {
-  const { mutate } = useSWRConfig();
-  const url = usersService.buildListUrl(filters);
-
-  const { data, error, isLoading } = useSWR<IPagination<IUser>>(url, { keepPreviousData: true });
-
-  const invalidate = () => mutate((key) => typeof key === 'string' && key.startsWith(UserEndpointEnum.BASE));
-
-  const createUser = async (dto: ICreateUserDto) => {
-    const user = await usersService.create(dto);
-    await invalidate();
-    return user;
-  };
-
-  const updateUser = async (id: string, dto: IUpdateUserDto) => {
-    const user = await usersService.update(id, dto);
-    await invalidate();
-    return user;
-  };
-
-  const removeUser = async (id: string) => {
-    await usersService.remove(id);
-    await invalidate();
-  };
-
+  const list = useCrudList(usersService, filters, { invalidates: keyStartsWith(UserEndpointEnum.BASE) });
   return {
-    users: data?.items ?? [],
-    total: data?.total ?? 0,
-    pagination: pageInfo(data, filters.limit),
-    page: data?.page ?? 1,
-    limit: data?.limit ?? 20,
-    isLoading,
-    error,
-    createUser,
-    updateUser,
-    removeUser,
+    users: list.items,
+    total: list.total,
+    pagination: list.pagination,
+    page: list.pagination.page,
+    limit: list.pagination.limit,
+    isLoading: list.isLoading,
+    error: list.error,
+    createUser: list.create,
+    updateUser: list.update,
+    removeUser: list.remove,
   };
 }
 

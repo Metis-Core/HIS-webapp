@@ -8,8 +8,9 @@ import { ButtonVariantEnum, PillVariantEnum } from '@/enum';
 import { useAuth } from '@/providers';
 import usersService from '@/helpers/users.service';
 import authService from '@/helpers/auth.service';
-import { extractErrorMessage } from '@/helpers/errors';
+import { formatDay } from '@/helpers/format';
 import { RoleGroups } from '@/helpers/role-groups';
+import { toastPromise } from '@/helpers/toast';
 import PasswordChecklist from '@/components/forms/password-checklist';
 import { isValidPassword } from '@/helpers/password-policy';
 import { usePasswordPolicy } from '@/hooks';
@@ -91,21 +92,15 @@ function ProfileCard({ onSaved }: { onSaved: () => void }) {
   const submit = async () => {
     if (!canSubmit) return;
     setBusy(true);
-    try {
-      await toast
-        .promise(save(), {
-          loading: 'Saving profile…',
-          success: 'Profile updated',
-          error: (err: unknown) => extractErrorMessage(err, "Couldn't save — retry"),
-        })
-        .unwrap();
-      setValues((s) => ({ ...s, currentPassword: '' }));
-      onSaved();
-    } catch {
-      // The toast already shows the reason.
-    } finally {
-      setBusy(false);
-    }
+    const result = await toastPromise(save(), {
+      loading: 'Saving profile…',
+      success: 'Profile updated',
+      error: "Couldn't save — retry",
+    });
+    setBusy(false);
+    if (!result.ok) return;
+    setValues((s) => ({ ...s, currentPassword: '' }));
+    onSaved();
   };
 
   return (
@@ -155,13 +150,11 @@ function ProfileCard({ onSaved }: { onSaved: () => void }) {
         </div>
         <div>
           <p className="font-medium text-ink">Password last changed</p>
-          <p className="tabular-nums">
-            {user.passwordLastChangedAt ? new Date(user.passwordLastChangedAt).toLocaleDateString() : '—'}
-          </p>
+          <p className="tabular-nums">{user.passwordLastChangedAt ? formatDay(user.passwordLastChangedAt) : '—'}</p>
         </div>
         <div>
           <p className="font-medium text-ink">Member since</p>
-          <p className="tabular-nums">{new Date(user.createdAt).toLocaleDateString()}</p>
+          <p className="tabular-nums">{formatDay(user.createdAt)}</p>
         </div>
       </div>
 
@@ -196,20 +189,14 @@ function SecurityCard() {
       return;
     }
     setBusy(true);
-    try {
-      await toast
-        .promise(authService.changePassword(values.current, values.next), {
-          loading: 'Updating password…',
-          success: 'Password updated — other devices have been signed out',
-          error: (err: unknown) => extractErrorMessage(err, "Couldn't update — retry"),
-        })
-        .unwrap();
-      setValues({ current: '', next: '', confirm: '' });
-    } catch {
-      // The toast already shows the reason; keep the form filled so the user can correct it.
-    } finally {
-      setBusy(false);
-    }
+    const result = await toastPromise(authService.changePassword(values.current, values.next), {
+      loading: 'Updating password…',
+      success: 'Password updated — other devices have been signed out',
+      error: "Couldn't update — retry",
+    });
+    setBusy(false);
+    // On failure keep the form filled so the user can correct it.
+    if (result.ok) setValues({ current: '', next: '', confirm: '' });
   };
 
   return (

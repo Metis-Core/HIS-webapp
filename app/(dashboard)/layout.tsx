@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { Header, Sidebar } from '@/components';
 import RouteGuard from '@/components/layout/route-guard';
+import WelcomeTour from '@/components/learn/welcome-tour';
 
 export const metadata: Metadata = {
   title: 'Metis Care',
@@ -24,6 +25,7 @@ export default function DashboardLayout({
               <Suspense fallback={null}>
                 <RouteGuard>{children}</RouteGuard>
               </Suspense>
+              <WelcomeTour />
             </div>
           </main>
         </div>

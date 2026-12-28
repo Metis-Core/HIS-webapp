@@ -6,16 +6,11 @@ import { Button, Drawer, Input } from '@/components';
 import Segmented from '@/components/inputs/segmented';
 import { AvailabilityStatusEnum, ButtonVariantEnum } from '@/enum';
 import { extractErrorMessage } from '@/helpers/errors';
+import { formatDateTime, todayInput } from '@/helpers/format';
 import { useAvailability } from '@/hooks';
 import type { IAvailabilityPeriod, ISetAvailabilityDto } from '@/interfaces';
 import AvailabilityPill from './availability-pill';
-import {
-  AVAILABILITY_LABEL,
-  describeAvailability,
-  formatUntil,
-  formatWhen,
-  minutesLeftToday,
-} from './availability-status';
+import { AVAILABILITY_LABEL, describeAvailability, formatUntil, minutesLeftToday } from './availability-status';
 
 type Away = AvailabilityStatusEnum.ON_LEAVE | AvailabilityStatusEnum.OUT_OF_OFFICE;
 
@@ -32,9 +27,6 @@ const BUSY_QUICK = [
   { label: '2 hours', minutes: () => 120 },
   { label: 'Rest of the day', minutes: () => minutesLeftToday(MAX_BUSY_MINUTES) },
 ];
-
-const toDateInput = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
 const startOfDay = (value: string) => new Date(`${value}T00:00:00`);
 
@@ -54,7 +46,9 @@ function PeriodRow({ period, onCancel }: { period: IAvailabilityPeriod; onCancel
           <span className="text-xs text-ink-muted">{started ? 'Now' : 'Planned'}</span>
         </div>
         <p className="text-sm text-ink">
-          {started ? formatUntil(period.endsAt) : `From ${formatWhen(period.startsAt)} ${formatUntil(period.endsAt)}`}
+          {started
+            ? formatUntil(period.endsAt)
+            : `From ${formatDateTime(period.startsAt)} ${formatUntil(period.endsAt)}`}
         </p>
         {period.note && <p className="text-xs text-ink-muted">{period.note}</p>}
       </div>
@@ -74,14 +68,16 @@ interface AvailabilityDrawerProps {
   onClose: () => void;
   userId?: string;
   name?: string;
+  /** Opens the leave form starting on this day (yyyy-mm-dd), e.g. a day picked on the calendar. */
+  defaultDay?: string;
 }
 
 /** Quick "busy for…" buttons for the day, and a short form for planned leave or time away. */
-export default function AvailabilityDrawer({ open, onClose, userId, name }: AvailabilityDrawerProps) {
+export default function AvailabilityDrawer({ open, onClose, userId, name, defaultDay }: AvailabilityDrawerProps) {
   const { overview, set, cancel } = useAvailability(userId, open);
-  const [planning, setPlanning] = useState(false);
+  const [planning, setPlanning] = useState(Boolean(defaultDay));
   const [status, setStatus] = useState<Away>(AvailabilityStatusEnum.ON_LEAVE);
-  const [from, setFrom] = useState(() => toDateInput(new Date()));
+  const [from, setFrom] = useState(() => defaultDay ?? todayInput());
   const [until, setUntil] = useState('');
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -117,7 +113,7 @@ export default function AvailabilityDrawer({ open, onClose, userId, name }: Avai
     event.preventDefault();
     if (until && until < from) return setError('The last day cannot be before the first day');
     const dto: ISetAvailabilityDto = { status, note: note.trim() || undefined };
-    if (from !== toDateInput(new Date())) dto.startsAt = startOfDay(from).toISOString();
+    if (from !== todayInput()) dto.startsAt = startOfDay(from).toISOString();
     if (until) dto.endsAt = dayAfter(until).toISOString();
     void run(() => set(dto), status === AvailabilityStatusEnum.ON_LEAVE ? 'Leave saved' : 'Time away saved');
   };
@@ -194,7 +190,7 @@ export default function AvailabilityDrawer({ open, onClose, userId, name }: Avai
                 <Input
                   type="date"
                   label="First day away"
-                  min={toDateInput(new Date())}
+                  min={todayInput()}
                   value={from}
                   onChange={(e) => setFrom(e.target.value)}
                   required

@@ -2,7 +2,9 @@
 
 import * as Yup from 'yup';
 import { useField } from 'formik';
-import { formatFee } from '../billing/billing-format';
+import { maxDiscountPercent } from '../billing/billing-format';
+import { formatFee, formatUGX } from '@/helpers/format';
+import MinimumPriceInput from '../inputs/minimum-price-input';
 import Drawer from './drawer';
 import Button from '../buttons/button';
 import Form from '../forms/form';
@@ -15,6 +17,11 @@ import type { IServiceDrawerProps, ServiceFormValues } from '@/interfaces';
 const schema = Yup.object({
   name: Yup.string().required('Service name is required').max(150, 'Keep it under 150 characters'),
   fee: Yup.number().typeError('Fee must be a number').min(0, 'Fee cannot be negative').required('Fee is required'),
+  minFee: Yup.number()
+    .transform((value, original) => (original === '' ? undefined : value))
+    .typeError('Minimum must be a number')
+    .min(0, 'Minimum cannot be negative')
+    .max(Yup.ref('fee'), "Minimum can't be above the fee"),
   description: Yup.string().max(255, 'Keep it under 255 characters'),
   code: Yup.string()
     .trim()
@@ -28,9 +35,16 @@ const emptyValues: ServiceFormValues = {
   name: '',
   code: '',
   fee: '',
+  minFee: '',
   description: '',
   isActive: true,
 };
+
+function FormMinimumFee() {
+  const [fee] = useField<string>('fee');
+  const [field, , helpers] = useField<string>('minFee');
+  return <MinimumPriceInput price={fee.value} value={field.value} onChange={(value) => helpers.setValue(value)} />;
+}
 
 function FormToggle({ name, label }: { name: string; label?: string }) {
   const [field, , helpers] = useField<boolean>(name);
@@ -59,6 +73,7 @@ export default function ServiceDrawer({ mode, service, onClose, onSave, onEdit }
         name: service.name,
         code: service.code ?? '',
         fee: String(service.fee),
+        minFee: service.minFee != null ? String(service.minFee) : '',
         description: service.description ?? '',
         isActive: service.isActive,
       }
@@ -77,6 +92,14 @@ export default function ServiceDrawer({ mode, service, onClose, onSave, onEdit }
 
           <dl className="grid gap-4 sm:grid-cols-2">
             <ViewField label="Fee" value={formatFee(service.fee)} />
+            <ViewField
+              label="Minimum (max discount)"
+              value={
+                service.minFee != null
+                  ? `${formatUGX(service.minFee)} (${maxDiscountPercent(service.fee, service.minFee)}% off)`
+                  : 'No discount allowed'
+              }
+            />
             <ViewField label="Code" value={service.code} />
             <ViewField label="Description" value={service.description} />
           </dl>
@@ -95,14 +118,14 @@ export default function ServiceDrawer({ mode, service, onClose, onSave, onEdit }
           key={service?.id ?? 'new'}
           initialValues={initialValues}
           validationSchema={schema}
-          onSubmit={(values, { resetForm }) => {
-            onSave(values);
-            resetForm();
+          onSubmit={async (values, { resetForm }) => {
+            if (await onSave(values)) resetForm();
           }}
           className="flex h-full flex-col gap-4"
         >
           <FormInput name="name" label="Service name" placeholder="e.g. Consultation" required />
           <FormInput name="fee" label="Fee (UGX)" type="number" min={0} placeholder="0" required />
+          <FormMinimumFee />
           <FormInput name="code" label="System code (optional)" placeholder="CONSULTATION for the check-in fee" />
           <FormInput name="description" label="Description" placeholder="Optional" />
           <FormToggle name="isActive" label="Active" />

@@ -3,6 +3,7 @@ export enum AvailabilityEndpointEnum {
   ME = '/availability/me',
   USERS = '/availability/users',
   STAFF = '/availability/staff',
+  CALENDAR = '/availability/calendar',
 }
 
 export enum DoctorEndpointEnum {

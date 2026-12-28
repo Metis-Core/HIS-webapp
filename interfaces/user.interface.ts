@@ -12,6 +12,8 @@ export interface IUser extends IBaseEntity {
   lastName?: string;
   phone?: string;
   mustResetPassword?: boolean;
+  /** When the user finished the welcome tour; null until then. */
+  onboardedAt?: string | null;
 }
 
 export interface ICreateUserDto {
@@ -55,6 +57,7 @@ export interface IUserDrawerProps {
   mode: ModalDrawerModeEnum | null;
   user: IUser | null;
   onClose: () => void;
-  onSave: (values: UserFormValues) => void;
+  /** Resolves true when the user was saved; the form keeps what was typed otherwise. */
+  onSave: (values: UserFormValues) => Promise<boolean>;
   onEdit: (user: IUser) => void;
 }

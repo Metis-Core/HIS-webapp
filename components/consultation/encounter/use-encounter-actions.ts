@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { useSWRConfig } from 'swr';
 import consultationsService from '@/helpers/consultations.service';
-import { extractErrorMessage } from '@/helpers/errors';
+import { toastPromise } from '@/helpers/toast';
 import type { ICompleteConsultationDto } from '@/interfaces';
 import type { Encounter } from './use-encounter';
 
@@ -36,17 +36,14 @@ export function useEncounterActions({ consultation, form, mutate }: Encounter) {
         toast.error('Save the encounter before signing');
         return false;
       }
-      await toast
-        .promise(consultationsService.complete(consultation.id, dto), {
-          loading: 'Signing…',
-          success: signedMessage(dto),
-          error: (err) => extractErrorMessage(err, "Couldn't sign — retry"),
-        })
-        .unwrap();
+      const signed = await toastPromise(consultationsService.complete(consultation.id, dto), {
+        loading: 'Signing…',
+        success: signedMessage(dto),
+        error: "Couldn't sign — retry",
+      });
+      if (!signed.ok) return false;
       await refresh();
       return true;
-    } catch {
-      return false;
     } finally {
       setSigning(false);
     }
@@ -56,18 +53,11 @@ export function useEncounterActions({ consultation, form, mutate }: Encounter) {
     if (!consultation) return;
     const reason = window.prompt('Cancel this consultation? Give a reason (optional):');
     if (reason === null) return;
-    try {
-      await toast
-        .promise(consultationsService.cancel(consultation.id, { reason: reason.trim() || undefined }), {
-          loading: 'Cancelling…',
-          success: 'Consultation cancelled',
-          error: (err) => extractErrorMessage(err, "Couldn't cancel — retry"),
-        })
-        .unwrap();
-      await refresh();
-    } catch {
-      // The toast already reported the failure.
-    }
+    const cancelled = await toastPromise(
+      consultationsService.cancel(consultation.id, { reason: reason.trim() || undefined }),
+      { loading: 'Cancelling…', success: 'Consultation cancelled', error: "Couldn't cancel — retry" },
+    );
+    if (cancelled.ok) await refresh();
   };
 
   return { sign, cancel, signing };

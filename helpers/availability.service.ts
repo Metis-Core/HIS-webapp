@@ -3,6 +3,7 @@ import { buildQuery } from './crud.service';
 import { unwrapData } from './envelope';
 import { AvailabilityEndpointEnum, DoctorEndpointEnum } from '@/enum';
 import type {
+  IAvailabilityCalendarFilters,
   IAvailabilityOverview,
   IDoctorFilters,
   IReassignVisitDto,
@@ -15,6 +16,8 @@ const overviewOf = (body: unknown) => unwrapData(body as { status: 'success'; da
 
 export const availabilityService = {
   staffUrl: (filters: IStaffAvailabilityFilters = {}) => `${AvailabilityEndpointEnum.STAFF}${buildQuery(filters)}`,
+
+  calendarUrl: (filters: IAvailabilityCalendarFilters) => `${AvailabilityEndpointEnum.CALENDAR}${buildQuery(filters)}`,
 
   doctorsUrl: (filters: IDoctorFilters = {}) => `${DoctorEndpointEnum.BASE}${buildQuery(filters)}`,
 

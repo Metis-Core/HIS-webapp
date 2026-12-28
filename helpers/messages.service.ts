@@ -5,9 +5,6 @@ import { MessageEndpointEnum } from '@/enum/message.enum';
 import type { MessageTeamEnum } from '@/enum/message.enum';
 import type { IMessage, ISendMessageDto } from '@/interfaces';
 
-type Envelope<T> = { status: 'success'; data: T } | T;
-const unwrap = <T>(body: Envelope<T>): T => unwrapData(body as { status: 'success'; data: T });
-
 export const messagesService = {
   conversationsUrl: () => MessageEndpointEnum.CONVERSATIONS,
   unreadUrl: () => MessageEndpointEnum.UNREAD,
@@ -19,7 +16,7 @@ export const messagesService = {
   teamThreadUrl: (team: MessageTeamEnum, page = 1) =>
     `${MessageEndpointEnum.TEAMS}/${team}${buildQuery({ page, limit: 50 })}`,
 
-  send: async (dto: ISendMessageDto) => unwrap<IMessage>((await api.post(MessageEndpointEnum.BASE, dto)).data),
+  send: async (dto: ISendMessageDto) => unwrapData<IMessage>((await api.post(MessageEndpointEnum.BASE, dto)).data),
 
   markRead: async (userId: string) => {
     await api.post(`${MessageEndpointEnum.WITH}/${userId}/read`);

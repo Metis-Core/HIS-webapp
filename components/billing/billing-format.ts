@@ -2,21 +2,20 @@ import type { IconType } from 'react-icons';
 import { FaBan, FaCheckCircle, FaHourglassHalf } from 'react-icons/fa';
 import { InvoiceStatusEnum, PaymentMethodEnum, PaymentStatusEnum, PillVariantEnum } from '@/enum';
 
-export const formatUGX = (value: number) => `UGX ${value.toLocaleString('en-US')}`;
+/** The deepest discount a catalogue minimum allows, as a percent of the price (one decimal). */
+export const maxDiscountPercent = (price: number, minimum: number | null | undefined): number =>
+  minimum == null || price <= 0 || minimum >= price ? 0 : Math.round(((price - minimum) / price) * 1000) / 10;
 
-/** A price or charge line: 0 is a free service, not a missing price. */
-export const formatFee = (value: number) => (value === 0 ? 'Free' : formatUGX(value));
+/** The minimum a discount percent implies, rounded up so it never exceeds that percent. */
+export const minimumForDiscount = (price: number, percent: number): number =>
+  Math.max(0, Math.ceil(price * (1 - Math.min(Math.max(percent, 0), 100) / 100)));
 
-export const formatDay = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+/** The lowest unit price a charge may be billed at; no minimum locks it at its list price. */
+export const chargeFloor = (charge: { listUnitPrice: number; minUnitPrice: number | null }) =>
+  charge.minUnitPrice ?? charge.listUnitPrice;
 
-export const formatDateTime = (iso: string) =>
-  new Date(iso).toLocaleString('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+/** A blank minimum field means "no discount allowed", sent to the API as null. */
+export const minimumPayload = (value: string): number | null => (value.trim() === '' ? null : Number(value));
 
 export const INVOICE_STATUS_LABEL: Record<InvoiceStatusEnum, string> = {
   [InvoiceStatusEnum.UNPAID]: 'Unpaid',
@@ -57,9 +56,4 @@ export const PAYMENT_STATUS_VARIANT: Record<PaymentStatusEnum, PillVariantEnum> 
 export const PAYMENT_STATUS_ICON: Record<PaymentStatusEnum, IconType> = {
   [PaymentStatusEnum.RECORDED]: FaCheckCircle,
   [PaymentStatusEnum.VOIDED]: FaBan,
-};
-
-export const todayInput = () => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 };

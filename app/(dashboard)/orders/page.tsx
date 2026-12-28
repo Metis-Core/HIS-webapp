@@ -2,13 +2,14 @@
 
 import { useState } from 'react';
 import { FaXRay } from 'react-icons/fa';
-import { EmptyState, Input, PageHeader, Pagination, Stats, Tabs } from '@/components';
+import { DataTable, EmptyState, Input, PageHeader, Pagination, Stats, Tabs } from '@/components';
 import Segmented from '@/components/inputs/segmented';
 import ProcedureTestsTab from '@/components/orders/catalogue/procedure-tests-tab';
 import { isOpenOrder, KIND_LABEL, OPEN_ORDER_STATUSES, PRIORITY_LABEL } from '@/components/orders/order-format';
 import OrderDrawer from '@/components/orders/order.drawer';
 import OrderStatusPill from '@/components/orders/order-status-pill';
 import { OrderKindEnum, OrderPriorityEnum, OrderStatusEnum, StatVariantEnum, UserRoleEnum } from '@/enum';
+import { formatDateTime } from '@/helpers/format';
 import { ordersService } from '@/helpers/ledger.service';
 import { useListTotal, usePagedSearch, useProcedureOrders, useRoles } from '@/hooks';
 import type { IProcedureOrder } from '@/interfaces';
@@ -21,7 +22,6 @@ const FILTERS: Array<{ value: StatusFilter; label: string }> = [
   { value: 'done', label: 'Completed' },
   { value: 'all', label: 'All' },
 ];
-const TH = 'px-4 py-2.5 text-xs font-medium uppercase tracking-wide';
 
 const statusesFor = (filter: StatusFilter) =>
   filter === 'open'
@@ -107,24 +107,18 @@ export default function OrdersPage() {
             <EmptyState message="No orders here" icon={FaXRay} />
           ) : (
             <div className="overflow-x-auto rounded-lg border border-line bg-surface-raised">
-              <table className="w-full text-left">
-                <thead className="border-b border-line bg-surface text-ink-muted">
-                  <tr>
-                    <th className={TH}>Order</th>
-                    <th className={TH}>Patient</th>
-                    <th className={TH}>Priority</th>
-                    <th className={TH}>Ordered</th>
-                    <th className={TH}>Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {orders.map((order) => (
-                    <tr
-                      key={order.id}
-                      onClick={() => setSelected(order)}
-                      className="relative cursor-pointer hover:bg-brand-soft/40"
-                    >
-                      <td className="px-4 py-3 text-sm font-medium text-ink">
+              <DataTable
+                rows={orders}
+                rowKey={(order) => order.id}
+                rowClassName={() => 'relative'}
+                onRowClick={setSelected}
+                columns={[
+                  {
+                    key: 'order',
+                    header: 'Order',
+                    className: 'font-medium text-ink',
+                    cell: (order) => (
+                      <>
                         <span
                           aria-hidden
                           className={`absolute inset-y-0 left-0 w-0.5 ${
@@ -136,28 +130,40 @@ export default function OrdersPage() {
                         <button type="button" onClick={() => setSelected(order)} className="text-left">
                           {order.name}
                         </button>
-                      </td>
-                      <td className="px-4 py-3 text-sm text-ink">
+                      </>
+                    ),
+                  },
+                  {
+                    key: 'patient',
+                    header: 'Patient',
+                    className: 'text-ink',
+                    cell: (order) => (
+                      <>
                         {order.patient ? `${order.patient.firstName} ${order.patient.lastName}` : '—'}
                         <span className="block text-xs text-ink-muted">{order.patient?.mrn}</span>
-                      </td>
-                      <td className="px-4 py-3 text-sm text-ink-muted">{PRIORITY_LABEL[order.priority]}</td>
-                      <td className="px-4 py-3 text-xs text-ink-muted">
-                        {new Date(order.createdAt).toLocaleString('en-GB', {
-                          day: '2-digit',
-                          month: 'short',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
+                      </>
+                    ),
+                  },
+                  {
+                    key: 'priority',
+                    header: 'Priority',
+                    className: 'text-ink-muted',
+                    cell: (order) => PRIORITY_LABEL[order.priority],
+                  },
+                  {
+                    key: 'ordered',
+                    header: 'Ordered',
+                    className: 'text-xs text-ink-muted',
+                    cell: (order) => (
+                      <>
+                        {formatDateTime(order.createdAt)}
                         <span className="block">Dr {order.orderedBy?.username}</span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <OrderStatusPill status={order.status} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      </>
+                    ),
+                  },
+                  { key: 'status', header: 'Status', cell: (order) => <OrderStatusPill status={order.status} /> },
+                ]}
+              />
               <Pagination {...pagination} onPageChange={setPage} label="Order pages" />
             </div>
           )}

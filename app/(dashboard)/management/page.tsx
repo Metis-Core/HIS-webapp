@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { FaBalanceScale, FaClock, FaMoneyBillWave, FaUserInjured } from 'react-icons/fa';
 import { Input, PageHeader, Stats } from '@/components';
-import { formatUGX, todayInput } from '@/components/billing/billing-format';
+import { formatUGX, todayInput } from '@/helpers/format';
 import Segmented from '@/components/inputs/segmented';
 import { formatWait } from '@/components/management/management-format';
 import OverviewSections from '@/components/management/overview-sections';

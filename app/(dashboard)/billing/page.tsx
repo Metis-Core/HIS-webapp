@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { FaCalendarCheck, FaFileInvoiceDollar, FaMoneyBillWave } from 'react-icons/fa';
 import { PageHeader, Stats, Tabs } from '@/components';
 import DayCloseTab from '@/components/billing/day-close-tab';
-import { formatUGX } from '@/components/billing/billing-format';
+import { formatUGX } from '@/helpers/format';
 import InvoicesTab from '@/components/billing/invoices-tab';
 import PaymentsTab from '@/components/billing/payments-tab';
 import { InvoiceStatusEnum, StatVariantEnum } from '@/enum';

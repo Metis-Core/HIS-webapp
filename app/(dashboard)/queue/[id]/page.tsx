@@ -19,10 +19,10 @@ import {
   FaTrash,
   FaUserInjured,
 } from 'react-icons/fa';
-import { toast } from 'sonner';
 import useSWR, { useSWRConfig } from 'swr';
 import { Button, EmptyState, Pill } from '@/components';
 import { ButtonVariantEnum, DepartmentEnum, PillVariantEnum, QueueEntryStatusEnum } from '@/enum';
+import { toastPromise } from '@/helpers/toast';
 import visitsService from '@/helpers/visits.service';
 import { useConsultationsByVisit, useLabOrdersByConsultation, useVisit } from '@/hooks';
 import { formatDuration } from '@/data/queue';
@@ -33,7 +33,7 @@ import DoctorAssignmentCard from '@/components/queue/doctor-assignment-card';
 import PriorityBadge from '@/components/queue/priority-badge';
 import PriorityControl from '@/components/queue/priority-control';
 import { roleInGroup } from '@/helpers/role-groups';
-import { useAuth } from '@/providers';
+import { useAuth, useConfirm } from '@/providers';
 import type { IConsultation, IQueueEntryRecord, IVisitTimeline, IVisitTimelineStage } from '@/interfaces';
 
 const DEPT_LABEL: Record<DepartmentEnum, string> = {
@@ -87,6 +87,7 @@ export default function QueueDetailPage() {
   const router = useRouter();
   const { mutate: globalMutate } = useSWRConfig();
   const { effectiveRole } = useAuth();
+  const confirm = useConfirm();
   const canChangePriority = roleInGroup(effectiveRole, 'PRIORITY_MANAGERS');
   const canRecordClinic = roleInGroup(effectiveRole, 'CLINICAL_STAFF');
   const canDischarge = roleInGroup(effectiveRole, 'PROVIDERS');
@@ -118,8 +119,12 @@ export default function QueueDetailPage() {
   const { consultations } = useConsultationsByVisit(visit?.id);
 
   const completeEntry = async (entry: IQueueEntryRecord) => {
-    if (!confirm(`Mark ${DEPT_LABEL[entry.department]} stage as complete?`)) return;
-    await toast.promise(visitsService.completeEntry(entry.id), {
+    const ok = await confirm({
+      title: `Mark ${DEPT_LABEL[entry.department]} stage as complete?`,
+      confirmLabel: 'Mark complete',
+    });
+    if (!ok) return;
+    await toastPromise(visitsService.completeEntry(entry.id), {
       loading: 'Completing stage…',
       success: 'Stage completed — next stage advanced',
       error: "Couldn't complete — retry",
@@ -129,8 +134,13 @@ export default function QueueDetailPage() {
   };
 
   const removeEntry = async (entry: IQueueEntryRecord) => {
-    if (!confirm(`Remove ${DEPT_LABEL[entry.department]} stage from the pathway?`)) return;
-    await toast.promise(visitsService.deleteEntry(entry.id), {
+    const ok = await confirm({
+      title: `Remove ${DEPT_LABEL[entry.department]} stage from the pathway?`,
+      confirmLabel: 'Remove stage',
+      danger: true,
+    });
+    if (!ok) return;
+    await toastPromise(visitsService.deleteEntry(entry.id), {
       loading: 'Removing…',
       success: 'Stage removed',
       error: "Couldn't remove — retry",

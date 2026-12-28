@@ -1,49 +1,26 @@
 'use client';
 
-import useSWR, { useSWRConfig } from 'swr';
+import useSWR from 'swr';
 import { ServiceEndpointEnum } from '@/enum';
 import servicesService from '@/helpers/services.service';
-import type { ICreateServiceDto, IPagination, IService, IServiceFilters, IUpdateServiceDto } from '@/interfaces';
-import { pageInfo } from '@/helpers/pagination';
+import type { IService, IServiceFilters } from '@/interfaces';
+import { keyStartsWith, useCrudList } from './use-crud-list';
 
-const isServiceKey = (key: unknown) => typeof key === 'string' && key.startsWith(ServiceEndpointEnum.BASE);
+const isServiceKey = keyStartsWith(ServiceEndpointEnum.BASE, ServiceEndpointEnum.PRICE_LIST);
 
 export function useServices(filters: IServiceFilters = {}) {
-  const { mutate } = useSWRConfig();
-  const url = servicesService.buildListUrl(filters);
-
-  const { data, error, isLoading } = useSWR<IPagination<IService>>(url, { keepPreviousData: true });
-
-  const invalidate = () => mutate(isServiceKey);
-
-  const createService = async (dto: ICreateServiceDto) => {
-    const service = await servicesService.create(dto);
-    await invalidate();
-    return service;
-  };
-
-  const updateService = async (id: string, dto: IUpdateServiceDto) => {
-    const service = await servicesService.update(id, dto);
-    await invalidate();
-    return service;
-  };
-
-  const removeService = async (id: string) => {
-    await servicesService.remove(id);
-    await invalidate();
-  };
-
+  const list = useCrudList(servicesService, filters, { invalidates: isServiceKey });
   return {
-    services: data?.items ?? [],
-    total: data?.total ?? 0,
-    pagination: pageInfo(data, filters.limit),
-    page: data?.page ?? 1,
-    limit: data?.limit ?? 20,
-    isLoading,
-    error,
-    createService,
-    updateService,
-    removeService,
+    services: list.items,
+    total: list.total,
+    pagination: list.pagination,
+    page: list.pagination.page,
+    limit: list.pagination.limit,
+    isLoading: list.isLoading,
+    error: list.error,
+    createService: list.create,
+    updateService: list.update,
+    removeService: list.remove,
   };
 }
 

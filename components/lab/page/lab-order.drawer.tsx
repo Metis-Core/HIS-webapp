@@ -7,6 +7,7 @@ import LabTestPicker from '@/components/consultation/lab-test-picker';
 import PatientSearchSelect from '@/components/queue/patient-search-select';
 import { ButtonVariantEnum, LabPriorityEnum } from '@/enum';
 import { extractErrorMessage } from '@/helpers/errors';
+import { formatUGX } from '@/helpers/format';
 import { labOrdersService } from '@/helpers/lab.service';
 import type { ILabOrder, ILabTest, IOption, IPatient } from '@/interfaces';
 
@@ -84,7 +85,7 @@ function LabOrderForm({ patient: preset, visitId, onClose, onOrdered }: LabOrder
       <div className="flex items-center justify-end gap-3">
         {tests.length > 0 && (
           <span className="text-sm text-ink-muted">
-            Total <span className="font-semibold tabular-nums text-ink">UGX {total.toLocaleString()}</span>
+            Total <span className="font-semibold tabular-nums text-ink">{formatUGX(total)}</span>
           </span>
         )}
         <Button type="button" variant={ButtonVariantEnum.GHOST} onClick={onClose}>

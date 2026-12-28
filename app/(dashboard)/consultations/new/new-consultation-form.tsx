@@ -17,8 +17,8 @@ import {
 } from '@/components/consultation/encounter/encounter-values';
 import PatientSearchSelect from '@/components/queue/patient-search-select';
 import { ButtonVariantEnum, PillVariantEnum } from '@/enum';
-import { extractErrorMessage } from '@/helpers/errors';
 import { RoleGroups } from '@/helpers/role-groups';
+import { toastPromise } from '@/helpers/toast';
 import { useConsultations, usePatient } from '@/hooks';
 import type { ICreateConsultationDto, IDoctorSummary, IPatient } from '@/interfaces';
 import { useAuth } from '@/providers';
@@ -66,20 +66,13 @@ export default function NewConsultationForm() {
     if (!patient || !values.chiefComplaint.trim()) return void toast.error('Patient and chief complaint are required');
     if (isAdmin && !doctor) return void toast.error('Pick the doctor this consultation is for');
     setBusy(true);
-    try {
-      const consultation = await toast
-        .promise(createConsultation(toPayload(values, patient.id, prefillVisitId, doctor)), {
-          loading: 'Creating consultation…',
-          success: 'Consultation created',
-          error: (err) => extractErrorMessage(err, "Couldn't create — retry"),
-        })
-        .unwrap();
-      router.replace(`/consultations/${consultation.id}`);
-    } catch {
-      // The toast already reported the failure.
-    } finally {
-      setBusy(false);
-    }
+    const result = await toastPromise(createConsultation(toPayload(values, patient.id, prefillVisitId, doctor)), {
+      loading: 'Creating consultation…',
+      success: 'Consultation created',
+      error: "Couldn't create — retry",
+    });
+    setBusy(false);
+    if (result.ok) router.replace(`/consultations/${result.value.id}`);
   };
 
   return (

@@ -38,6 +38,12 @@ class AuthService {
     return data;
   }
 
+  /** Records that the welcome tour is finished, so it is not shown again on sign-in. */
+  async completeOnboarding(): Promise<IUser> {
+    const { data } = await api.post<IUser>(AuthEndpointEnum.ONBOARDING);
+    return data;
+  }
+
   async me(): Promise<IUser> {
     const { data } = await api.get<IUser>(AuthEndpointEnum.ME);
     return data;

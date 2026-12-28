@@ -9,6 +9,7 @@ import { extractErrorMessage } from '@/helpers/errors';
 import { labWorkService } from '@/helpers/lab-work.service';
 import { useLabAttachments } from '@/hooks';
 import type { ILabAttachment } from '@/interfaces';
+import { useConfirm } from '@/providers/confirm.provider';
 
 /** The server checks the real file type; this only narrows the picker. */
 const ACCEPT = '.pdf,.docx,.jpg,.jpeg,application/pdf,image/jpeg';
@@ -27,6 +28,7 @@ const sizeLabel = (bytes: number) =>
 /** L8: analyser printouts and scanned slips (PDF, DOCX, JPEG). */
 export default function LabAttachments({ orderId, itemId, canUpload, canDelete }: LabAttachmentsProps) {
   const { attachments, mutate } = useLabAttachments(orderId, itemId);
+  const confirm = useConfirm();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
@@ -51,7 +53,8 @@ export default function LabAttachments({ orderId, itemId, canUpload, canDelete }
       .catch((err) => toast.error(extractErrorMessage(err, "Couldn't download")));
 
   const remove = async (a: ILabAttachment) => {
-    if (!confirm(`Remove ${a.fileName}?`)) return;
+    const confirmed = await confirm({ title: `Remove ${a.fileName}?`, confirmLabel: 'Remove file', danger: true });
+    if (!confirmed) return;
     try {
       await labWorkService.removeAttachment(orderId, itemId, a.id);
       await mutate();

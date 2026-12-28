@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { format, isToday } from 'date-fns';
 import { FaCalendarCheck, FaCalendarDay, FaCalendarTimes, FaClipboardList, FaSearch } from 'react-icons/fa';
-import { Dropdown, EmptyState, Input, Pill, Stats } from '@/components';
+import { DataTable, Dropdown, EmptyState, Input, Pill, Stats } from '@/components';
 import { StatVariantEnum } from '@/enum';
 import { AppointmentStatusEnum, AppointmentTypeEnum } from '@/enum/appointment.enum';
 import { appointments, statusVariants, typeLabel } from '@/data/appointments';
@@ -101,74 +101,71 @@ export default function AppointmentsPage() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-line bg-surface-raised">
-        <div className="overflow-x-auto">
-          <table className="w-full table-fixed text-left">
-            <colgroup>
-              <col className="w-64" />
-              <col className="w-44" />
-              <col className="w-64" />
-              <col className="w-40" />
-              <col className="w-36" />
-            </colgroup>
-            <thead className="border-b border-line bg-primary-soft text-primary">
-              <tr>
-                <th className="px-6 py-3 text-md font-bold">Patient</th>
-                <th className="px-6 py-3 text-md font-bold">Date & Time</th>
-                <th className="px-6 py-3 text-md font-bold">Doctor</th>
-                <th className="px-6 py-3 text-md font-bold">Type</th>
-                <th className="px-6 py-3 text-md font-bold">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="p-0">
-                    <div className="flex h-64 w-full items-center justify-center">
-                      <EmptyState message="No appointments match your filters" icon={FaClipboardList} />
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                filtered.map((appointment) => (
-                  <tr
-                    key={appointment.id}
-                    className="border-b border-line last:border-0 align-top transition hover:bg-primary-soft/30"
-                  >
-                    <td className="px-6 py-4">
-                      <p className="truncate font-medium text-ink">{appointment.patientName}</p>
-                      <p className="mt-1 truncate text-xs text-ink-muted">{appointment.phone}</p>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <p className="font-medium text-ink">{format(appointment.date, 'dd MMM yyyy')}</p>
-                      <p className="text-xs text-ink-muted">
-                        {format(appointment.date, 'HH:mm')} · {appointment.duration} min
-                      </p>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-2.5">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold text-white">
-                          {initialsOf(appointment.doctor)}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="truncate font-medium text-ink">{appointment.doctor}</p>
-                          <p className="truncate text-xs text-ink-muted">{appointment.department}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <Pill>{typeLabel(appointment.type)}</Pill>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <Pill variant={statusVariants[appointment.status]}>{typeLabel(appointment.status)}</Pill>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <DataTable
+        className="rounded-xl border border-line bg-surface-raised"
+        rows={filtered}
+        rowKey={(appointment) => appointment.id}
+        rowClassName={() => 'align-top transition hover:bg-primary-soft/30'}
+        empty={<EmptyState message="No appointments match your filters" icon={FaClipboardList} />}
+        columns={[
+          {
+            key: 'patient',
+            header: 'Patient',
+            headerClassName: 'w-64',
+            cell: (appointment) => (
+              <>
+                <p className="truncate font-medium text-ink">{appointment.patientName}</p>
+                <p className="mt-1 truncate text-xs text-ink-muted">{appointment.phone}</p>
+              </>
+            ),
+          },
+          {
+            key: 'date',
+            header: 'Date & Time',
+            headerClassName: 'w-44',
+            className: 'whitespace-nowrap',
+            cell: (appointment) => (
+              <>
+                <p className="font-medium text-ink">{format(appointment.date, 'dd MMM yyyy')}</p>
+                <p className="text-xs text-ink-muted">
+                  {format(appointment.date, 'HH:mm')} · {appointment.duration} min
+                </p>
+              </>
+            ),
+          },
+          {
+            key: 'doctor',
+            header: 'Doctor',
+            headerClassName: 'w-64',
+            cell: (appointment) => (
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold text-white">
+                  {initialsOf(appointment.doctor)}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-ink">{appointment.doctor}</p>
+                  <p className="truncate text-xs text-ink-muted">{appointment.department}</p>
+                </div>
+              </div>
+            ),
+          },
+          {
+            key: 'type',
+            header: 'Type',
+            headerClassName: 'w-40',
+            cell: (appointment) => <Pill>{typeLabel(appointment.type)}</Pill>,
+          },
+          {
+            key: 'status',
+            header: 'Status',
+            headerClassName: 'w-36',
+            className: 'whitespace-nowrap',
+            cell: (appointment) => (
+              <Pill variant={statusVariants[appointment.status]}>{typeLabel(appointment.status)}</Pill>
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }

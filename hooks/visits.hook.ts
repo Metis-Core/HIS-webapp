@@ -1,16 +1,10 @@
 'use client';
 
 import useSWR, { useSWRConfig } from 'swr';
+import { keyStartsWith, useCrudList } from './use-crud-list';
 import { DepartmentEnum, VisitEndpointEnum } from '@/enum';
 import visitsService from '@/helpers/visits.service';
-import type {
-  ICreateVisitDto,
-  IPagination,
-  IQueueEntryRecord,
-  IUpdateVisitDto,
-  IVisitFilters,
-  IVisitRecord,
-} from '@/interfaces';
+import type { IPagination, IQueueEntryRecord, IUpdateVisitDto, IVisitFilters, IVisitRecord } from '@/interfaces';
 import { pageInfo } from '@/helpers/pagination';
 
 const isVisitKey = (key: unknown) => typeof key === 'string' && key.startsWith(VisitEndpointEnum.BASE);
@@ -25,35 +19,17 @@ export function useRefreshQueues() {
 }
 
 export function useVisits(filters: IVisitFilters = {}) {
-  const { mutate } = useSWRConfig();
-  const url = visitsService.buildListUrl(filters);
-
-  const { data, error, isLoading } = useSWR<IPagination<IVisitRecord>>(url, { keepPreviousData: true });
-
-  const invalidate = () => mutate(isVisitKey);
-
-  const createVisit = async (dto: ICreateVisitDto) => {
-    const visit = await visitsService.create(dto);
-    await invalidate();
-    return visit;
-  };
-
-  const updateVisit = async (id: string, dto: IUpdateVisitDto) => {
-    const visit = await visitsService.replace(id, dto);
-    await invalidate();
-    return visit;
-  };
-
+  const list = useCrudList(visitsService, filters, { invalidates: keyStartsWith(VisitEndpointEnum.BASE) });
   return {
-    visits: data?.items ?? [],
-    total: data?.total ?? 0,
-    pagination: pageInfo(data, filters.limit),
-    page: data?.page ?? 1,
-    limit: data?.limit ?? 20,
-    isLoading,
-    error,
-    createVisit,
-    updateVisit,
+    visits: list.items,
+    total: list.total,
+    pagination: list.pagination,
+    page: list.pagination.page,
+    limit: list.pagination.limit,
+    isLoading: list.isLoading,
+    error: list.error,
+    createVisit: list.create,
+    updateVisit: (id: string, dto: IUpdateVisitDto) => list.thenInvalidate(visitsService.replace(id, dto)),
   };
 }
 

@@ -1,14 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { toast } from 'sonner';
 import { FaHandHoldingMedical, FaPlus, FaTrash } from 'react-icons/fa';
 import { Button, Input, Pill } from '@/components';
-import { formatFee } from '@/components/billing/billing-format';
+import { formatFee, formatUGX } from '@/helpers/format';
 import { ButtonVariantEnum, PillVariantEnum } from '@/enum';
 import { ChargeStatusEnum } from '@/enum/billing.enum';
-import { extractErrorMessage } from '@/helpers/errors';
+import { toastPromise } from '@/helpers/toast';
 import RemoteSearchSelect from '@/components/inputs/remote-search-select';
+import DataTable, { RowAction } from '@/components/tables/data-table';
 import { PICKER_PAGE_SIZE } from '@/helpers/pagination';
 import servicesService from '@/helpers/services.service';
 import { useVisitBill } from '@/hooks';
@@ -40,35 +40,28 @@ export default function VisitChargesPanel({ visitId, readOnly }: { visitId: stri
   const submit = async () => {
     if (!canSubmit) return;
     setBusy(true);
-    try {
-      await toast.promise(
-        addCharge({
-          quantity: Number(quantity),
-          ...(isOther ? { description: description.trim(), unitPrice: Number(unitPrice) } : { serviceId: service?.id }),
-        }),
-        {
-          loading: 'Adding service…',
-          success: 'Service added',
-          error: (err) => extractErrorMessage(err, "Couldn't add — retry"),
-        },
-      );
-      setService(null);
-      setIsOther(false);
-      setDescription('');
-      setUnitPrice('');
-      setQuantity('1');
-    } finally {
-      setBusy(false);
-    }
+    const { ok } = await toastPromise(
+      addCharge({
+        quantity: Number(quantity),
+        ...(isOther ? { description: description.trim(), unitPrice: Number(unitPrice) } : { serviceId: service?.id }),
+      }),
+      { loading: 'Adding service…', success: 'Service added', error: "Couldn't add — retry" },
+    );
+    setBusy(false);
+    if (!ok) return;
+    setService(null);
+    setIsOther(false);
+    setDescription('');
+    setUnitPrice('');
+    setQuantity('1');
   };
 
-  const remove = async (id: string) => {
-    await toast.promise(removeCharge(id), {
+  const remove = (id: string) =>
+    toastPromise(removeCharge(id), {
       loading: 'Removing…',
       success: 'Charge removed',
-      error: (err) => extractErrorMessage(err, "Couldn't remove — retry"),
+      error: "Couldn't remove — retry",
     });
-  };
 
   if (!visitId) {
     return (
@@ -85,65 +78,58 @@ export default function VisitChargesPanel({ visitId, readOnly }: { visitId: stri
           <FaHandHoldingMedical className="text-brand" />
           <h3 className="text-sm font-semibold text-ink">Visit charges</h3>
           <span className="ml-auto text-xs text-ink-muted">
-            Outstanding <span className="font-semibold tabular-nums text-ink">UGX {outstanding.toLocaleString()}</span>
+            Outstanding <span className="font-semibold tabular-nums text-ink">{formatUGX(outstanding)}</span>
           </span>
         </div>
 
-        {charges.length === 0 ? (
-          <p className="text-xs text-ink-muted">No charges yet.</p>
-        ) : (
-          <div className="overflow-x-auto rounded-md border border-line">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-line bg-surface text-ink-muted">
-                <tr>
-                  <th className="px-3 py-2 text-xs font-medium uppercase tracking-wide">Item</th>
-                  <th className="px-3 py-2 text-xs font-medium uppercase tracking-wide">Qty</th>
-                  <th className="px-3 py-2 text-xs font-medium uppercase tracking-wide">Amount</th>
-                  <th className="px-3 py-2 text-xs font-medium uppercase tracking-wide">Status</th>
-                  {!readOnly && <th className="px-3 py-2" />}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {charges.map((c) => (
-                  <tr key={c.id}>
-                    <td className="px-3 py-2 text-ink">
-                      {c.description}
-                      <span className="ml-2 text-xs capitalize text-ink-muted">{c.source}</span>
-                    </td>
-                    <td className="px-3 py-2 tabular-nums text-ink-muted">{c.quantity}</td>
-                    <td className="px-3 py-2 tabular-nums text-ink">{formatFee(c.amount)}</td>
-                    <td className="px-3 py-2">
-                      <Pill variant={statusVariant[c.status]}>{c.status}</Pill>
-                    </td>
-                    {!readOnly && (
-                      <td className="px-3 py-2 text-right">
-                        {c.status === ChargeStatusEnum.PENDING && (
-                          <button
-                            type="button"
-                            onClick={() => remove(c.id)}
-                            aria-label={`Remove ${c.description}`}
-                            className="text-xs text-critical hover:opacity-80"
-                          >
-                            <FaTrash />
-                          </button>
-                        )}
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot className="border-t border-line">
-                <tr>
-                  <td colSpan={2} className="px-3 py-2 text-right text-xs font-semibold uppercase text-ink-muted">
-                    Total
-                  </td>
-                  <td className="px-3 py-2 font-semibold tabular-nums text-ink">UGX {total.toLocaleString()}</td>
-                  <td colSpan={readOnly ? 1 : 2} />
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        )}
+        <DataTable
+          dense
+          caption="Visit charges"
+          className="rounded-md border border-line"
+          rows={charges}
+          rowKey={(c) => c.id}
+          empty={<p className="text-xs text-ink-muted">No charges yet.</p>}
+          columns={[
+            {
+              key: 'item',
+              header: 'Item',
+              className: 'text-ink',
+              cell: (c) => (
+                <>
+                  {c.description}
+                  <span className="ml-2 text-xs capitalize text-ink-muted">{c.source}</span>
+                </>
+              ),
+            },
+            { key: 'quantity', header: 'Qty', className: 'tabular-nums text-ink-muted', cell: (c) => c.quantity },
+            { key: 'amount', header: 'Amount', className: 'tabular-nums text-ink', cell: (c) => formatFee(c.amount) },
+            {
+              key: 'status',
+              header: 'Status',
+              cell: (c) => <Pill variant={statusVariant[c.status]}>{c.status}</Pill>,
+            },
+            !readOnly && {
+              key: 'remove',
+              header: <span className="sr-only">Remove</span>,
+              align: 'right',
+              cell: (c) =>
+                c.status === ChargeStatusEnum.PENDING && (
+                  <RowAction danger onClick={() => remove(c.id)} aria-label={`Remove ${c.description}`}>
+                    <FaTrash />
+                  </RowAction>
+                ),
+            },
+          ]}
+          footer={
+            <tr>
+              <td colSpan={2} className="px-3 py-2 text-right text-xs font-semibold uppercase text-ink-muted">
+                Total
+              </td>
+              <td className="px-3 py-2 font-semibold tabular-nums text-ink">{formatUGX(total)}</td>
+              <td colSpan={readOnly ? 1 : 2} />
+            </tr>
+          }
+        />
       </section>
 
       {!readOnly && (

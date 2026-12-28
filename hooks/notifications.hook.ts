@@ -1,84 +1,51 @@
 'use client';
 
+import { useMemo } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
 import { NotificationEndpointEnum } from '@/enum';
 import notificationsService from '@/helpers/notifications.service';
 import type {
-  ICreateNotificationDto,
+  IMarkNotificationsReadDto,
   INotification,
   INotificationFilters,
-  IPagination,
+  INotificationSummary,
   IUnreadCountResponse,
 } from '@/interfaces';
-import { pageInfo } from '@/helpers/pagination';
+import { keyStartsWith, useCrudList, usePagedList } from './use-crud-list';
 
-const isNotificationKey = (key: unknown) => typeof key === 'string' && key.startsWith(NotificationEndpointEnum.BASE);
+const isNotificationKey = keyStartsWith(NotificationEndpointEnum.BASE);
+
+// Fallback only: the live stream refreshes every /notifications key the moment something arrives.
+const SUMMARY_REFRESH_MS = 60_000;
 
 export function useNotifications(filters: INotificationFilters = {}) {
-  const { mutate } = useSWRConfig();
-  const url = notificationsService.buildListUrl(filters);
-
-  const { data, error, isLoading } = useSWR<IPagination<INotification>>(url, { keepPreviousData: true });
-
-  const invalidate = () => mutate(isNotificationKey);
-
-  const createNotification = async (dto: ICreateNotificationDto) => {
-    const notification = await notificationsService.create(dto);
-    await invalidate();
-    return notification;
-  };
-
-  const removeNotification = async (id: string) => {
-    await notificationsService.remove(id);
-    await invalidate();
-  };
-
+  const list = useCrudList(notificationsService, filters, { invalidates: isNotificationKey });
   return {
-    notifications: data?.items ?? [],
-    total: data?.total ?? 0,
-    pagination: pageInfo(data, filters.limit),
-    isLoading,
-    error,
-    createNotification,
-    removeNotification,
+    notifications: list.items,
+    total: list.total,
+    pagination: list.pagination,
+    isLoading: list.isLoading,
+    error: list.error,
+    createNotification: list.create,
+    removeNotification: list.remove,
   };
 }
 
 export function useMyNotifications(filters: INotificationFilters = {}) {
-  const { mutate } = useSWRConfig();
-  const url = notificationsService.buildMineUrl(filters);
-
-  const { data, error, isLoading } = useSWR<IPagination<INotification>>(url, { keepPreviousData: true });
-
-  const invalidate = () => mutate(isNotificationKey);
-
-  const markAsRead = async (id: string) => {
-    const n = await notificationsService.markAsRead(id);
-    await invalidate();
-    return n;
-  };
-
-  const markAllRead = async () => {
-    const res = await notificationsService.markAllRead();
-    await invalidate();
-    return res;
-  };
-
-  const archive = async (id: string) => {
-    const n = await notificationsService.archive(id);
-    await invalidate();
-    return n;
-  };
-
+  const list = usePagedList<INotification>(
+    notificationsService.buildMineUrl(filters),
+    filters.limit,
+    isNotificationKey,
+  );
   return {
-    notifications: data?.items ?? [],
-    total: data?.total ?? 0,
-    pagination: pageInfo(data, filters.limit),
-    isLoading,
-    error,
-    markAsRead,
-    markAllRead,
-    archive,
+    notifications: list.items,
+    total: list.total,
+    pagination: list.pagination,
+    isLoading: list.isLoading,
+    error: list.error,
+    markAsRead: (id: string) => list.thenInvalidate(notificationsService.markAsRead(id)),
+    markAllRead: () => list.thenInvalidate(notificationsService.markAllRead()),
+    archive: (id: string) => list.thenInvalidate(notificationsService.archive(id)),
   };
 }
 
@@ -90,4 +57,32 @@ export function useUnreadNotificationsCount() {
     error,
     refresh: mutate,
   };
+}
+
+/** What is unread for the catch-up panel, bell and sidebar; every read refreshes all notification views. */
+export function useNotificationSummary(enabled = true) {
+  const { mutate } = useSWRConfig();
+  const {
+    data,
+    error,
+    isLoading,
+    mutate: refresh,
+  } = useSWR<INotificationSummary>(enabled ? NotificationEndpointEnum.SUMMARY : null, {
+    refreshInterval: SUMMARY_REFRESH_MS,
+  });
+
+  const actions = useMemo(() => {
+    const thenInvalidate = async <R>(work: Promise<R>): Promise<R> => {
+      const result = await work;
+      await mutate(isNotificationKey);
+      return result;
+    };
+    return {
+      markRead: (id: string) => thenInvalidate(notificationsService.markAsRead(id)),
+      markMatchingRead: (dto: IMarkNotificationsReadDto) => thenInvalidate(notificationsService.markMatchingRead(dto)),
+      markAllRead: () => thenInvalidate(notificationsService.markAllRead()),
+    };
+  }, [mutate]);
+
+  return { summary: data, error, isLoading, refresh, ...actions };
 }
