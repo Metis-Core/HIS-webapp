@@ -163,10 +163,10 @@ export default function PharmacyPage() {
           <div className="flex items-start gap-2">
             <FaExclamationTriangle aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
             <div>
-            <p className="font-semibold">No active inventory store</p>
-            <p className="text-xs">
-              Dispensing needs a Pharmacy-department store. Add one under Inventory › Stores and mark it active.
-            </p>
+              <p className="font-semibold">No active inventory store</p>
+              <p className="text-xs">
+                Dispensing needs a Pharmacy-department store. Add one under Inventory › Stores and mark it active.
+              </p>
             </div>
           </div>
           <Link
