@@ -1,7 +1,7 @@
 import type { NextConfig } from 'next';
 
 const isDevelopment = process.env.ENVIRONMENT === 'development';
-const apiUpstream = 'http://159.65.94.39/his';
+const apiUpstream = 'https://test.metisanalytica.com';
 
 const nextConfig: NextConfig = {
   // AGENTS.md is maintained by hand; stop `next dev` from appending its own block.
