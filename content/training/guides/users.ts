@@ -64,7 +64,7 @@ const guide: TrainingGuide = {
         {
           title: 'Set a temporary password',
           detail:
-            'Type a **Password**. The ticks under the box turn green as each rule is met: enough characters (10 unless your facility changed it), at least one letter and at least one number. Common passwords are refused.',
+            'Type a **Password**. The ticks under the box turn green as each rule is met: enough characters (10 unless your facility changed it), at least one letter and at least one number. Common passwords are refused. This password is temporary: the person chooses their own when they first sign in.',
           shot: true,
           highlight: 'At least one number',
           capture: [{ fill: 'Kiwi-Lantern-4827', label: 'Password' }],
@@ -81,11 +81,6 @@ const guide: TrainingGuide = {
           ],
         },
         {
-          title: 'Leave the status Active',
-          detail:
-            '**Status** starts on **Active**, so the person can sign in straight away. Choose another status only to block an account (see the lesson on suspending an account).',
-        },
-        {
           title: 'Click Add user',
           detail:
             'Click **Add user**. You see **User created** and the account appears in the list. If a box turns red, read the message under it, for example **Enter a valid email**.',
@@ -100,7 +95,7 @@ const guide: TrainingGuide = {
         {
           title: 'Hand over the password safely',
           detail:
-            'Give the username and password to the person privately, not in a group chat. Ask them to sign in and change the password at once under **Settings**, **Change password**.',
+            'Give the username and temporary password to the person privately, not in a group chat. When they sign in, **Choose a new password** opens first, and their account shows **Pending reset** until they have chosen their own.',
         },
       ],
       tips: [
@@ -167,7 +162,8 @@ const guide: TrainingGuide = {
       steps: [
         {
           title: "Open the person's account",
-          detail: 'Search for their username or email on the **Accounts** tab and click **Edit** on their row.',
+          detail:
+            'When someone clicks **Forgot password?** on the sign-in page, you get a **Password reset requested** notification; clicking it opens their account. Otherwise, search for their username or email on the **Accounts** tab and click **Edit** on their row.',
           capture: openTraineeAccount,
         },
         {
@@ -188,7 +184,7 @@ const guide: TrainingGuide = {
         {
           title: 'Tell the person privately',
           detail:
-            'Give the temporary password in person or by phone. After signing in, they should open **Settings** and use **Change password**; their account then shows **active** again.',
+            'Give the temporary password in person or by phone. When they sign in, they must choose their own password before they can do anything else; their account then shows **active** again.',
         },
       ],
       tips: [
@@ -464,7 +460,7 @@ const guide: TrainingGuide = {
     {
       question: 'Someone forgot their password. What do I do?',
       answer:
-        'Edit their account, type a temporary password in New password and save. The account shows pending reset until they choose their own password under Settings, Change password.',
+        'Ask them to click Forgot password? on the sign-in page: you get a Password reset requested notification that opens their account. Type a temporary password in New password and save. The account shows pending reset until they sign in, which makes them choose their own password first.',
     },
     {
       question: 'What is the difference between Suspended and Inactive?',
@@ -479,7 +475,7 @@ const guide: TrainingGuide = {
     {
       question: "Why can't I change my own role or status?",
       answer:
-        'Nobody can change their own role or status or delete their own account; ask another administrator. To change your own username or password, use Settings.',
+        'Nobody can change their own role or status or delete their own account; ask another administrator. You can still edit the rest of your own account in Users: the Role and Status boxes are simply locked. To change your own password, use Settings.',
     },
     {
       question: 'Who can create a super administrator?',

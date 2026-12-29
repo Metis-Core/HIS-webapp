@@ -7,6 +7,7 @@ import { useFormikContext } from 'formik';
 import { toast } from 'sonner';
 import * as Yup from 'yup';
 import { Button, Form, FormInput, MetisFooter } from '@/components';
+import NewHereGuide from '@/components/learn/new-here-guide';
 import { NEXT_PARAM } from '@/helpers/next-path';
 import type { IAuthError } from '@/interfaces';
 import { useAuth } from '@/providers';
@@ -123,6 +124,7 @@ function SignIn() {
             </Button>
           </Form>
 
+          <NewHereGuide />
           <p className="text-center text-xs text-ink-muted">Authorized staff only.</p>
         </div>
       </div>

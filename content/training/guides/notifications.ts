@@ -108,7 +108,7 @@ const guide: TrainingGuide = {
         {
           title: 'Watch for pop-ups',
           detail:
-            'A new notification also pops up at the bottom right while you work, with an **Open** button. Critical ones stay on screen longer. If you miss one, it waits for you under the bell.',
+            'A new notification also pops up at the bottom right while you work, with an **Open** button. Critical ones stay on screen longer. If you miss one, it waits for you under the bell. To choose which kinds pop up, open **Settings** → **Preferences** → **Pop-up alerts**; critical alerts always pop up.',
         },
         {
           title: 'Act on the 15-minute reminder',
@@ -118,7 +118,7 @@ const guide: TrainingGuide = {
         {
           title: 'Follow the counts in the side bar',
           detail:
-            'Modules in the side bar show how many unread items they hold. **Messages**, for example, shows your unread messages in red.',
+            'Modules in the side bar show how many unread items they hold in a green bubble. **Messages**, for example, shows how many messages you have not read yet.',
           shot: true,
           highlight: 'Messages',
           capture: [{ press: 'Escape' }],

@@ -55,15 +55,15 @@ const guide: TrainingGuide = {
         {
           title: 'Check your dashboard',
           detail:
-            'Your **Dashboard** opens. The numbers at the top show registered patients, patients in the queue, active consultations and your unread alerts. **Patient flow** lists who is in the queue now and how long they have waited. Reception and nurses also have **Check in a patient** here.',
+            'Your **Dashboard** opens. At the top, **Getting started** shows the lessons for your role, and **Continue** opens the next one. The numbers below show registered patients, patients in the queue, active consultations and your unread alerts. **Patient flow** lists who is in the queue now and how long they have waited. Reception and nurses also have **Check in a patient** here.',
           shot: true,
           highlight: 'Patient flow',
           capture: [{ click: 'Receptionist', role: 'button' }],
         },
         {
-          title: 'Change a temporary password now',
+          title: 'Choose your own password the first time',
           detail:
-            'New account, or did an administrator reset your password? Change it before you start work, as shown in the lesson "Change your password and profile". Until you do, colleagues cannot find you in **Messages**, and a doctor is not given patients.',
+            'New account, or did an administrator reset your password? After you sign in with the temporary password, **Choose a new password** opens before anything else. Type the temporary password, then your new password twice, and click **Save and continue**. The password rules tick green as you meet them.',
         },
       ],
       tips: [
@@ -151,7 +151,7 @@ const guide: TrainingGuide = {
         {
           title: 'Click it to open the guide',
           detail:
-            'The **Learning centre** opens at the guide for the page you were on. It starts with what the module does, followed by short lessons of a few minutes each.',
+            'The **Learning centre** opens on its own screen, at the guide for the page you were on. It starts with what the module does, followed by short lessons of a few minutes each. The column on the left lists the lessons, with a tick for each one you have done.',
           shot: true,
           highlight: 'Learning centre',
           capture: [{ click: 'Help and training', role: 'link' }],
@@ -164,7 +164,7 @@ const guide: TrainingGuide = {
         {
           title: 'Browse all your guides',
           detail:
-            'Click **Learning centre** at the bottom of the side bar to see every guide for your role. Administrators see all guides.',
+            'Click **Learning centre** at the top left. **Your path** lists the guides for your role in the order to learn them, with how many lessons you have done, and **All modules** lists every guide. The search box at the top finds a lesson by what you want to do. You can also open it from the side bar or from your Dashboard.',
           shot: true,
           highlight: 'Learning centre',
           capture: [{ click: 'Learning centre', role: 'link' }],
@@ -175,13 +175,20 @@ const guide: TrainingGuide = {
             'Each guide ends with questions staff often ask, with practical answers. Look there before you call for help.',
         },
         {
+          title: 'Pick up where you left off',
+          detail:
+            'Your **Dashboard** has a **Getting started** panel with your path, how many lessons you have done and **Continue** for the next one. **Hide** puts it away; bring it back with **Show Getting started on my dashboard** on the Learning centre home.',
+        },
+        {
           title: 'Go back to your work',
-          detail: "Click any module in the side bar, or your browser's back button, to return to where you were.",
+          detail:
+            'Click **Back to work** at the top right of the Learning centre. You return to the page you came from, with the same page number and filters.',
         },
       ],
       tips: [
         'Starting in a new role, or covering for a colleague? Do the lessons for that module before your shift.',
-        'On the Dashboard, Settings and Learning centre pages, the **?** button opens this Getting started guide.',
+        'On the Dashboard and Settings pages, the **?** button opens this Getting started guide.',
+        'New staff can read **New here? How to get started** under the sign-in form before they have an account.',
       ],
     },
     {
@@ -268,7 +275,7 @@ const guide: TrainingGuide = {
         {
           title: 'Check your account status',
           detail:
-            '**Status** should say Active. Pending reset means you are still using a temporary password from your administrator, so change it now.',
+            '**Status** shows Active. Anyone with a temporary password from an administrator chooses their own when they sign in, before they reach this page.',
         },
         {
           title: 'Open the Security tab',
@@ -347,12 +354,12 @@ const guide: TrainingGuide = {
     {
       question: 'I forgot my password. What should I do?',
       answer:
-        'Ask your administrator to set a temporary password for you on the Users page. Sign in with it, then change it straight away in **Settings** → **Security**.',
+        'Click **Forgot password?** on the sign-in page, type your username or email and click **Send request**. Your administrators are told straight away. They give you a temporary password, and when you sign in with it you choose your own.',
     },
     {
       question: "Why can't colleagues find me in Messages?",
       answer:
-        'Your account may still have a temporary password. Open **Settings**: if **Status** says Pending reset, change your password on the **Security** tab. Your account becomes active, colleagues can message you and, if you are a doctor, you can be given patients.',
+        'Colleagues search by part of your username, and only active accounts are listed. Your account becomes active once you sign in and choose your own password, so if you have never signed in, do that first.',
     },
     {
       question: 'A module my colleague uses is missing from my side bar.',

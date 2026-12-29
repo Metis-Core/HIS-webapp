@@ -95,7 +95,7 @@ const guide: TrainingGuide = {
           title: 'Click Add / adjust stock',
           detail:
             "Click **Add / adjust stock** on the item's row. A panel opens on the right, titled **Stock:** and the item name. **Restock** on the **Low stock** tab and **Add / adjust** on the **Stock levels** tab open the same panel.",
-          capture: [{ click: 'Add / adjust stock', role: 'button' }, { waitFor: 'On hand now' }],
+          capture: [{ click: 'Add / adjust stock', role: 'button' }, { waitFor: 'Counted in' }],
         },
         {
           title: 'Choose the store and action',
@@ -173,8 +173,9 @@ const guide: TrainingGuide = {
             { fill: 'Paracetamol 500', placeholder: 'Search SKU / name' },
             { waitFor: 'Showing 1–1 of 1' },
             { click: 'Add / adjust stock', role: 'button' },
-            { waitFor: 'On hand now' },
+            { waitFor: 'Counted in' },
             { choose: 'Main pharmacy', label: 'Store' },
+            { waitFor: 'On hand now' },
           ],
         },
         {

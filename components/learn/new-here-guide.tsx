@@ -62,9 +62,7 @@ export default function NewHereGuide() {
   const signInThenLearn = () => {
     router.replace(`/auth?${NEXT_PARAM}=/learn`, { scroll: false });
     setLearnAfterSignIn(true);
-    setOpen(false);
-    const field = document.querySelector<HTMLInputElement>('form input:not([type="hidden"])');
-    (field ?? trigger.current)?.focus();
+    close();
   };
 
   return (

@@ -49,12 +49,15 @@ export default function UsersPage() {
   const searchParams = useSearchParams();
   const linkedId = searchParams.get(USER_PARAM);
   const { user: linkedUser, error: linkedError } = useUserById(linkedId);
-  const linked = linkedId && linkedUser?.id === linkedId ? linkedUser : null;
+  // Closing hides the linked account at once; the address bar catches up a moment later.
+  const [closedLink, setClosedLink] = useState<string | null>(null);
+  if (closedLink !== null && closedLink !== linkedId) setClosedLink(null);
+  const linked = linkedId && linkedId !== closedLink && linkedUser?.id === linkedId ? linkedUser : null;
   const drawerUser = linked ?? selected;
   const mode = linked ? ModalDrawerModeEnum.EDIT : drawerMode;
 
   // Native history keeps the list where it is while the address bar drops the link.
-  const forgetLink = useCallback(() => {
+  const dropLinkFromUrl = useCallback(() => {
     const params = new URLSearchParams(window.location.search);
     if (!params.has(USER_PARAM)) return;
     params.delete(USER_PARAM);
@@ -62,11 +65,16 @@ export default function UsersPage() {
     window.history.replaceState(null, '', query ? `${pathname}?${query}` : pathname);
   }, [pathname]);
 
+  const forgetLink = () => {
+    if (linkedId) setClosedLink(linkedId);
+    dropLinkFromUrl();
+  };
+
   useEffect(() => {
     if (!linkedId || !linkedError) return;
     toast.error("Couldn't open that account. It may have been removed.");
-    forgetLink();
-  }, [linkedId, linkedError, forgetLink]);
+    dropLinkFromUrl();
+  }, [linkedId, linkedError, dropLinkFromUrl]);
 
   const { users, pagination, createUser, updateUser, removeUser } = useUsers({ page, search: debouncedSearch });
   // Counts come from the server so they cover every account, not just this page.

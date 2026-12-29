@@ -14,6 +14,8 @@ export type CaptureAction =
       role?: 'button' | 'link' | 'tab' | 'radio' | 'checkbox' | 'combobox' | 'menuitem' | 'option' | 'row' | 'cell';
       exact?: boolean;
       nth?: number;
+      /** Text inside the card or section that holds the control, for controls repeated on the page (e.g. "Save result"). */
+      within?: string;
     }
   | { fill: string; label: string }
   | { fill: string; placeholder: string }

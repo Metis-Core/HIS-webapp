@@ -330,7 +330,7 @@ const guide: TrainingGuide = {
       goal: "Read and update a patient's details and look back at their treatments and triage.",
       roles: [SUPER_ADMIN, ADMIN, DOCTOR, NURSE, RECEPTIONIST, PHARMACIST, ACCOUNTANT],
       minutes: 3,
-      captureAs: 'reception',
+      captureAs: 'doctor',
       captureStart: '/patients',
       steps: [
         {
@@ -358,7 +358,8 @@ const guide: TrainingGuide = {
         },
         {
           title: 'Look back at treatments',
-          detail: 'Click **Treatments** to see each consultation with its complaint, department, date and status.',
+          detail:
+            'Click **Treatments** to see each consultation with its complaint, department, date and status. **Treatments** and **Triage** show only for doctors, nurses and administrators.',
           shot: true,
           highlight: 'Treatments',
           capture: [{ click: 'Treatments', role: 'link' }],

@@ -98,19 +98,37 @@ const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&
 /** Exact names still match the side bar's count bubble after them, e.g. "Patients 3 unread notifications". */
 const exactName = (text: string) => new RegExp(`^${escapeRegExp(text)}(\\s+\\d+\\s+unread\\s+[a-z]+)?$`);
 
+const xpathLiteral = (text: string) => (text.includes('"') ? `'${text}'` : `"${text}"`);
+
+/** The nearest element around `within` that also holds a control with the click text. */
+const cardAround = (page: Page, within: string, click: string) =>
+  page
+    .getByText(within)
+    .first()
+    .locator(
+      `xpath=ancestor::*[.//*[contains(normalize-space(.), ${xpathLiteral(click)})][self::button or self::a]][1]`,
+    );
+
 async function locateClick(page: Page, action: Extract<CaptureAction, { click: string }>): Promise<Locator> {
   const exact = action.exact ?? false;
   const name = exact ? exactName(action.click) : action.click;
+  const root = action.within ? cardAround(page, action.within, action.click) : page;
   const located = action.role
-    ? page.getByRole(action.role, { name })
+    ? root.getByRole(action.role, { name })
     : await firstVisible([
-        page.getByRole('button', { name }),
-        page.getByRole('link', { name }),
-        page.getByRole('tab', { name }),
-        page.getByRole('radio', { name }),
-        page.getByText(action.click, { exact }),
+        root.getByRole('button', { name }),
+        root.getByRole('link', { name }),
+        root.getByRole('tab', { name }),
+        root.getByRole('radio', { name }),
+        root.getByText(action.click, { exact }),
       ]);
   return action.nth === undefined ? located.first() : located.nth(action.nth);
+}
+
+/** Form fields behind an open modal can't be used, and their labels often repeat inside it (e.g. "Store"). */
+async function fieldScope(page: Page): Promise<Page | Locator> {
+  const dialogs = page.locator('[role="dialog"][aria-modal="true"]');
+  return (await dialogs.count()) > 0 ? dialogs.last() : page;
 }
 
 async function perform(page: Page, action: CaptureAction) {
@@ -119,15 +137,18 @@ async function perform(page: Page, action: CaptureAction) {
   } else if ('click' in action) {
     await (await locateClick(page, action)).click({ timeout: ACTION_TIMEOUT });
   } else if ('choose' in action) {
-    const combobox = page.getByRole('combobox', { name: action.label, exact: true });
+    const scope = await fieldScope(page);
+    const combobox = scope.getByRole('combobox', { name: action.label, exact: true });
     const field =
-      (await combobox.count()) > 0 ? combobox.first() : page.getByLabel(action.label, { exact: false }).first();
+      (await combobox.count()) > 0 ? combobox.first() : scope.getByLabel(action.label, { exact: false }).first();
     await field.click({ timeout: ACTION_TIMEOUT });
     await page.getByRole('option', { name: action.choose }).first().click({ timeout: ACTION_TIMEOUT });
   } else if ('fill' in action && 'label' in action) {
-    await page.getByLabel(action.label, { exact: false }).first().fill(action.fill, { timeout: ACTION_TIMEOUT });
+    const scope = await fieldScope(page);
+    await scope.getByLabel(action.label, { exact: false }).first().fill(action.fill, { timeout: ACTION_TIMEOUT });
   } else if ('fill' in action) {
-    await page.getByPlaceholder(action.placeholder).first().fill(action.fill, { timeout: ACTION_TIMEOUT });
+    const scope = await fieldScope(page);
+    await scope.getByPlaceholder(action.placeholder).first().fill(action.fill, { timeout: ACTION_TIMEOUT });
   } else if ('press' in action) {
     await page.keyboard.press(action.press);
   } else if ('waitFor' in action) {
