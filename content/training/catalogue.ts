@@ -35,7 +35,7 @@ export const GUIDE_CATALOGUE: readonly GuideEntry[] = [
     slug: 'patients',
     module: 'Patients & check-in',
     href: '/patients',
-    paths: ['/patients', '/appointments'],
+    paths: ['/patients'],
     roles: [SUPER_ADMIN, ADMIN, DOCTOR, NURSE, RECEPTIONIST, PHARMACIST, ACCOUNTANT],
   },
   {

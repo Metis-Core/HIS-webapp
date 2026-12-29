@@ -36,6 +36,7 @@ import {
 } from '@/data/queue';
 import type { QueuePriority } from '@/data/queue';
 import { patientFullName } from '@/data/patients';
+import { roleLabel } from '@/data/users';
 import { useSWRConfig } from 'swr';
 import { toastPromise } from '@/helpers/toast';
 import visitsService from '@/helpers/visits.service';
@@ -98,9 +99,10 @@ function VisitPathway({ steps }: { steps: IStageStep[] }) {
   );
 }
 
+// Only the stages a patient can be at: each department's stage.
 const stageOptions: IOption[] = [
   { label: 'All stages', value: 'all' },
-  ...Object.values(QueueStageEnum).map((stage) => ({ label: stageLabel(stage), value: stage })),
+  ...[...new Set(Object.values(departmentStageMap))].map((stage) => ({ label: stageLabel(stage), value: stage })),
 ];
 
 const statusOptions: IOption[] = [
@@ -188,7 +190,7 @@ export default function QueueBoard() {
               : active.servedById
                 ? 'Assigned staff'
                 : 'Unassigned',
-            department: stageLabel(active.department),
+            department: roleLabel(active.department),
             waitingSince: stageReadyAt(visit),
             sequenceNumber: active.sequenceNumber,
             steps: sorted.map((entry) => ({

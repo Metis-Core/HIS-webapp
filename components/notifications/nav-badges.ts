@@ -1,16 +1,13 @@
 import { UserRoleEnum } from '@/enum/user.enum';
 
 /**
- * Where each role works its waiting list, for notifications that link to the queue board:
- * doctors in Consultations > Waiting, nurses and reception in Patients > Triage & check-in,
+ * Where roles without a Queue item work their waiting list, for notifications that link to the queue board:
  * admins in Dashboard > Queue, the lab and pharmacy on their own Waiting tabs, accounts in Billing.
+ * Doctors, nurses and reception have a Queue item, which opens the page those notifications link to.
  */
-const QUEUE_HOME: Record<UserRoleEnum, string> = {
+const QUEUE_HOME: Partial<Record<UserRoleEnum, string>> = {
   [UserRoleEnum.SUPER_ADMIN]: 'dashboard',
   [UserRoleEnum.ADMIN]: 'dashboard',
-  [UserRoleEnum.DOCTOR]: 'consultations',
-  [UserRoleEnum.NURSE]: 'patients',
-  [UserRoleEnum.RECEPTIONIST]: 'patients',
   [UserRoleEnum.LAB_TECH]: 'lab',
   [UserRoleEnum.PHARMACIST]: 'pharmacy',
   [UserRoleEnum.ACCOUNTANT]: 'billing',
@@ -30,8 +27,11 @@ export function navBadges(
 ): Record<string, number> {
   const badges: Record<string, number> = {};
   for (const [module, count] of Object.entries(byModule)) {
-    const key = module === 'queue' ? QUEUE_HOME[role ?? UserRoleEnum.ADMIN] : (MODULE_HOME[module] ?? module);
-    if (count > 0 && navKeys.includes(key)) badges[key] = (badges[key] ?? 0) + count;
+    const key =
+      module === 'queue' && !navKeys.includes('queue')
+        ? QUEUE_HOME[role ?? UserRoleEnum.ADMIN]
+        : (MODULE_HOME[module] ?? module);
+    if (count > 0 && key && navKeys.includes(key)) badges[key] = (badges[key] ?? 0) + count;
   }
   return badges;
 }

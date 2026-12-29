@@ -3,171 +3,12 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import {
-  FaAngleDoubleLeft,
-  FaBaby,
-  FaAngleDoubleRight,
-  FaChartLine,
-  FaFileInvoiceDollar,
-  FaCommentDots,
-  FaHandHoldingMedical,
-  FaXRay,
-  FaMicroscope,
-  FaNotesMedical,
-  FaPills,
-  FaTachometerAlt,
-  FaUserInjured,
-  FaUserShield,
-  FaGraduationCap,
-  FaWarehouse,
-} from 'react-icons/fa';
+import { FaAngleDoubleLeft, FaAngleDoubleRight } from 'react-icons/fa';
 import CountBubble from '@/components/notifications/count-bubble';
 import { navBadges } from '@/components/notifications/nav-badges';
-import { UserRoleEnum } from '@/enum/user.enum';
 import { useNotificationSummary, useUnreadMessages } from '@/hooks';
 import { useAuth, useSidebar } from '@/providers';
-
-interface NavItem {
-  key: string;
-  label: string;
-  href: string;
-  icon: React.ReactNode;
-}
-
-const NAV: Record<string, NavItem> = {
-  dashboard: {
-    key: 'dashboard',
-    label: 'Dashboard',
-    href: '/dashboard',
-    icon: <FaTachometerAlt aria-hidden className="h-5 w-5" />,
-  },
-  patients: {
-    key: 'patients',
-    label: 'Patients',
-    href: '/patients',
-    icon: <FaUserInjured aria-hidden className="h-5 w-5" />,
-  },
-  consultations: {
-    key: 'consultations',
-    label: 'Consultations',
-    href: '/consultations',
-    icon: <FaNotesMedical aria-hidden className="h-5 w-5" />,
-  },
-  maternity: {
-    key: 'maternity',
-    label: 'Mother & child',
-    href: '/maternity',
-    icon: <FaBaby aria-hidden className="h-5 w-5" />,
-  },
-  lab: { key: 'lab', label: 'Lab', href: '/lab', icon: <FaMicroscope aria-hidden className="h-5 w-5" /> },
-  pharmacy: {
-    key: 'pharmacy',
-    label: 'Pharmacy',
-    href: '/pharmacy',
-    icon: <FaPills aria-hidden className="h-5 w-5" />,
-  },
-  inventory: {
-    key: 'inventory',
-    label: 'Inventory',
-    href: '/inventory',
-    icon: <FaWarehouse aria-hidden className="h-5 w-5" />,
-  },
-  management: {
-    key: 'management',
-    label: 'Management',
-    href: '/management',
-    icon: <FaChartLine aria-hidden className="h-5 w-5" />,
-  },
-  billing: {
-    key: 'billing',
-    label: 'Billing',
-    href: '/billing',
-    icon: <FaFileInvoiceDollar aria-hidden className="h-5 w-5" />,
-  },
-  orders: {
-    key: 'orders',
-    label: 'Imaging & procedures',
-    href: '/orders',
-    icon: <FaXRay aria-hidden className="h-5 w-5" />,
-  },
-  services: {
-    key: 'services',
-    label: 'Services',
-    href: '/services',
-    icon: <FaHandHoldingMedical aria-hidden className="h-5 w-5" />,
-  },
-  messages: {
-    key: 'messages',
-    label: 'Messages',
-    href: '/messages',
-    icon: <FaCommentDots aria-hidden className="h-5 w-5" />,
-  },
-  users: { key: 'users', label: 'Users', href: '/users', icon: <FaUserShield aria-hidden className="h-5 w-5" /> },
-  learn: {
-    key: 'learn',
-    label: 'Learning centre',
-    href: '/learn',
-    icon: <FaGraduationCap aria-hidden className="h-5 w-5" />,
-  },
-};
-
-const ALL_NAV: NavItem[] = [
-  NAV.dashboard,
-  NAV.management,
-  NAV.patients,
-  NAV.consultations,
-  NAV.maternity,
-  NAV.lab,
-  NAV.orders,
-  NAV.pharmacy,
-  NAV.billing,
-  NAV.inventory,
-  NAV.services,
-  NAV.messages,
-  NAV.users,
-  NAV.learn,
-];
-
-// Triage lives under Patients and the queue board under the admin Dashboard (R4); their routes stay for deep links.
-const navigations: Record<UserRoleEnum, NavItem[]> = {
-  [UserRoleEnum.SUPER_ADMIN]: ALL_NAV,
-  [UserRoleEnum.ADMIN]: ALL_NAV,
-  [UserRoleEnum.DOCTOR]: [
-    NAV.dashboard,
-    NAV.patients,
-    NAV.consultations,
-    NAV.maternity,
-    NAV.lab,
-    NAV.orders,
-    NAV.pharmacy,
-    NAV.messages,
-    NAV.learn,
-  ],
-  [UserRoleEnum.NURSE]: [
-    NAV.dashboard,
-    NAV.patients,
-    NAV.consultations,
-    NAV.maternity,
-    NAV.lab,
-    NAV.orders,
-    NAV.pharmacy,
-    NAV.messages,
-    NAV.learn,
-  ],
-  // L3: the lab reaches patients through its queue, orders and search; no general patient list.
-  [UserRoleEnum.LAB_TECH]: [NAV.dashboard, NAV.lab, NAV.orders, NAV.inventory, NAV.messages, NAV.learn],
-  [UserRoleEnum.PHARMACIST]: [NAV.dashboard, NAV.patients, NAV.pharmacy, NAV.inventory, NAV.messages, NAV.learn],
-  [UserRoleEnum.RECEPTIONIST]: [NAV.dashboard, NAV.patients, NAV.billing, NAV.services, NAV.messages, NAV.learn],
-  [UserRoleEnum.ACCOUNTANT]: [
-    NAV.dashboard,
-    NAV.management,
-    NAV.patients,
-    NAV.billing,
-    NAV.services,
-    NAV.messages,
-    NAV.learn,
-  ],
-};
+import { navForRole } from './nav-items';
 
 function SidebarContent({
   onNavigate,
@@ -180,7 +21,7 @@ function SidebarContent({
 }) {
   const pathname = usePathname();
   const { effectiveRole: role, isAuthenticated } = useAuth();
-  const navigation = role ? (navigations[role] ?? ALL_NAV) : ALL_NAV;
+  const navigation = navForRole(role);
   const unreadMessages = useUnreadMessages(isAuthenticated);
   const { summary } = useNotificationSummary(isAuthenticated);
   const badges = navBadges(

@@ -10,6 +10,11 @@ import AvailabilityChip from '@/components/availability/availability-chip';
 import NotificationsBell from './notifications-bell';
 import { useAuth, useSidebar } from '@/providers';
 import { roleInGroup } from '@/helpers/role-groups';
+import { pageTitle } from './nav-items';
+
+const closeMenu = (menu: HTMLDetailsElement | null) => {
+  if (menu?.open) menu.open = false;
+};
 
 export default function Header({ standalone = false }: { standalone?: boolean }) {
   const pathname = usePathname();
@@ -19,30 +24,23 @@ export default function Header({ standalone = false }: { standalone?: boolean })
   const menuRef = useRef<HTMLDetailsElement>(null);
   const isAdmin = roleInGroup(user?.role, 'ADMINS');
 
-  const titleFromPath = (pathname: string) => {
-    if (standalone) return 'Home';
-    const segment = pathname.split('/').filter(Boolean)[0];
-    if (!segment) return 'Dashboard';
-    if (segment === 'learn') return 'Learning centre';
-    return segment.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-  };
-
-  const handleLogout = async () => {
-    await logout();
+  const choose = (action: () => unknown) => () => {
+    closeMenu(menuRef.current);
+    void action();
   };
 
   useEffect(() => {
-    const close = () => {
-      if (menuRef.current?.open) menuRef.current.open = false;
-    };
+    closeMenu(menuRef.current);
+  }, [pathname]);
 
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close();
+      if (event.key === 'Escape') closeMenu(menuRef.current);
     };
 
     const onPointerDown = (event: PointerEvent) => {
       if (!menuRef.current?.open) return;
-      if (!menuRef.current.contains(event.target as Node)) close();
+      if (!menuRef.current.contains(event.target as Node)) closeMenu(menuRef.current);
     };
 
     window.addEventListener('keydown', onKeyDown);
@@ -70,7 +68,9 @@ export default function Header({ standalone = false }: { standalone?: boolean })
       {standalone && (
         <Image src="/logo.png" alt="Suubi Medical Centre" width={192} height={128} priority className="h-10 w-auto" />
       )}
-      <h1 className="text-lg font-semibold tracking-tight text-slate-900">{titleFromPath(pathname)}</h1>
+      <h1 className="text-lg font-semibold tracking-tight text-slate-900">
+        {standalone ? 'Home' : pageTitle(pathname)}
+      </h1>
 
       <div className="ml-auto" />
 
@@ -82,9 +82,13 @@ export default function Header({ standalone = false }: { standalone?: boolean })
 
       <details ref={menuRef} className="relative">
         <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-surface [&::-webkit-details-marker]:hidden">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-brand text-xs font-semibold uppercase text-white">
+          <span className="sr-only">Account menu</span>
+          <span
+            aria-hidden
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-brand text-xs font-semibold uppercase text-white"
+          >
             {initials || '?'}
-          </div>
+          </span>
         </summary>
 
         <div className="absolute right-0 z-50 mt-2 w-52 overflow-hidden rounded-lg border border-line bg-surface-raised py-1 shadow-lg">
@@ -101,7 +105,7 @@ export default function Header({ standalone = false }: { standalone?: boolean })
           {isAdmin && (
             <button
               type="button"
-              onClick={() => router.push('/')}
+              onClick={choose(() => router.push('/'))}
               className="block w-full px-3 py-2 text-left text-sm text-ink hover:bg-surface"
             >
               Switch role
@@ -109,14 +113,14 @@ export default function Header({ standalone = false }: { standalone?: boolean })
           )}
           <button
             type="button"
-            onClick={() => router.push('/settings')}
+            onClick={choose(() => router.push('/settings'))}
             className="block w-full px-3 py-2 text-left text-sm text-ink hover:bg-surface"
           >
             Settings
           </button>
           <button
             type="button"
-            onClick={handleLogout}
+            onClick={choose(logout)}
             className="block w-full px-3 py-2 text-left text-sm text-critical hover:bg-critical-soft"
           >
             Logout
