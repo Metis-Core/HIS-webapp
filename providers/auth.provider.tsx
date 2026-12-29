@@ -4,8 +4,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useRouter } from 'next/navigation';
 import { forgetCatchUp } from '@/components/notifications/catch-up-session';
 import type { IAuthContext, IAuthState, ILoginDto, IUser } from '@/interfaces';
-import { AuthStatusEnum, UserRoleEnum } from '@/enum';
+import { AuthErrorCodeEnum, AuthStatusEnum, UserRoleEnum } from '@/enum';
 import authService from '@/helpers/auth.service';
+import { api } from '@/helpers/axios';
+import { mustChoosePassword, signInDestination } from '@/helpers/next-path';
 import { roleInGroup } from '@/helpers/role-groups';
 import tokenStore from '@/helpers/tokens';
 import { extractErrorCode, extractErrorMessage } from '@/helpers/errors';
@@ -71,14 +73,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     bootstrap();
   }, [bootstrap]);
 
+  // The API refuses everything but signing out and choosing a password while the password is temporary;
+  // flagging the user lets the password gate take them to the new-password page from wherever they are.
+  useEffect(() => {
+    const interceptor = api.interceptors.response.use(undefined, (error: unknown) => {
+      if (extractErrorCode(error) === AuthErrorCodeEnum.PASSWORD_CHANGE_REQUIRED) {
+        setState((s) =>
+          s.user && !mustChoosePassword(s.user) ? { ...s, user: { ...s.user, mustResetPassword: true } } : s,
+        );
+      }
+      return Promise.reject(error);
+    });
+    return () => api.interceptors.response.eject(interceptor);
+  }, []);
+
   const login = useCallback(
-    async (dto: ILoginDto): Promise<IUser> => {
+    async (dto: ILoginDto, next?: string | null): Promise<IUser> => {
       setState((s) => ({ ...s, status: AuthStatusEnum.LOADING, error: null }));
       try {
-        const { user } = await authService.login(dto);
+        const { tokens, user: account } = await authService.login(dto);
+        const user = { ...account, mustResetPassword: Boolean(account.mustResetPassword || tokens.mustResetPassword) };
         viewAsRole(null);
         setState({ status: AuthStatusEnum.AUTHENTICATED, user, error: null });
-        router.replace('/');
+        router.replace(signInDestination(user, next, false));
         return user;
       } catch (err: unknown) {
         const message = extractErrorMessage(err, 'Login failed');

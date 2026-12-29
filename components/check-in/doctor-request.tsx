@@ -1,25 +1,36 @@
 'use client';
 
 import { Dropdown } from '@/components';
+import { formatShortUntil } from '@/components/availability/availability-status';
+import { AvailabilityStatusEnum } from '@/enum';
 import { useDoctors } from '@/hooks';
-import type { IOption } from '@/interfaces';
+import type { IDoctorSummary, IOption } from '@/interfaces';
 
 const ANY: IOption = { label: 'Any available doctor', value: '' };
+const AWAY: readonly AvailabilityStatusEnum[] = [AvailabilityStatusEnum.ON_LEAVE, AvailabilityStatusEnum.OUT_OF_OFFICE];
+
+function busyNote(doctor: IDoctorSummary): string {
+  if (doctor.availability !== AvailabilityStatusEnum.BUSY) return '';
+  const until = formatShortUntil(doctor.availableAgainAt);
+  return until ? ` (busy until ${until})` : ' (busy)';
+}
+
+const toOption = (doctor: IDoctorSummary): IOption => ({
+  label: `Dr ${doctor.username}${busyNote(doctor)} · ${doctor.waiting} waiting`,
+  value: doctor.id,
+});
 
 interface DoctorRequestProps {
   doctorId: string | undefined;
   onChange: (doctorId: string | undefined) => void;
 }
 
-/** For a patient who asks for a doctor by name: only doctors who can take a patient now are offered. */
+/** For a patient who asks for a doctor by name: doctors away are left out; busy ones are marked so the patient can wait. */
 export default function DoctorRequest({ doctorId, onChange }: DoctorRequestProps) {
-  const { doctors } = useDoctors({ limit: 50 });
-  const options: IOption[] = [
-    ANY,
-    ...doctors
-      .filter((doctor) => doctor.assignable)
-      .map((doctor) => ({ label: `Dr ${doctor.username} · ${doctor.waiting} waiting`, value: doctor.id })),
-  ];
+  const { doctors, error } = useDoctors({ limit: 50 });
+  const options: IOption[] = [ANY, ...doctors.filter((doctor) => !AWAY.includes(doctor.availability)).map(toOption)];
+  // Without the list nobody can be picked by name, but check-in still goes ahead with any available doctor.
+  const unavailable = Boolean(error) && doctors.length === 0;
   return (
     <div className="flex flex-col gap-1">
       <Dropdown
@@ -32,7 +43,9 @@ export default function DoctorRequest({ doctorId, onChange }: DoctorRequestProps
         }}
       />
       <p className="text-xs text-ink-muted">
-        The doctor is told straight away. A doctor who is busy, on leave or out of office is not listed.
+        {unavailable
+          ? "Couldn't load the doctors, so only Any available doctor can be chosen. You can still check in."
+          : 'The doctor is told straight away. Doctors on leave or out of office are not listed. Busy doctors are marked, so the patient can choose to wait.'}
       </p>
     </div>
   );

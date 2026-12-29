@@ -28,6 +28,14 @@ class AuthService {
     tokenStore.setTokens(data);
   }
 
+  /**
+   * Asks the administrators to reset a forgotten password. The API answers the same whether or not the account
+   * exists, so nothing here reveals who has an account.
+   */
+  async requestPasswordReset(identifier: string): Promise<void> {
+    await publicApi.post(AuthEndpointEnum.PASSWORD_RESET_REQUESTS, { identifier });
+  }
+
   /** Self-service username change; the API asks for the current password again. */
   async updateProfile(username: string, currentPassword: string): Promise<IUser> {
     const { data } = await api.patch<IUser>(AuthEndpointEnum.ME, { username, currentPassword });

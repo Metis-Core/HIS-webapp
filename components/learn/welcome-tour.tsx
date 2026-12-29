@@ -13,6 +13,7 @@ import { ButtonVariantEnum } from '@/enum';
 import authService from '@/helpers/auth.service';
 import { useAuth } from '@/providers';
 import { ROLE_PATHS, ROLE_TITLE } from './role-paths';
+import { useRememberWorkPage } from './use-back-to-work';
 
 const OPEN_EVENT = 'metis:open-welcome-tour';
 const BASICS = new Set(['getting-started', 'notifications']);
@@ -27,6 +28,8 @@ export default function WelcomeTour() {
   const [closed, setClosed] = useState(false);
   const [slide, setSlide] = useState(0);
   const root = useRef<HTMLDivElement>(null);
+  // The tour is mounted on every work page, so it also notes the page for the Learning centre's Back to work.
+  useRememberWorkPage(user?.id);
 
   const firstTime = Boolean(user && !user.onboardedAt && !user.mustResetPassword) && !closed;
   const open = replaying || firstTime;

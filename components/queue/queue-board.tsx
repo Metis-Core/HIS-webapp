@@ -36,7 +36,7 @@ import {
 } from '@/data/queue';
 import type { QueuePriority } from '@/data/queue';
 import { patientFullName } from '@/data/patients';
-import { roleLabel } from '@/data/users';
+import { departmentLabel } from '@/components/timeline/visit-format';
 import { useSWRConfig } from 'swr';
 import { toastPromise } from '@/helpers/toast';
 import visitsService from '@/helpers/visits.service';
@@ -190,7 +190,7 @@ export default function QueueBoard() {
               : active.servedById
                 ? 'Assigned staff'
                 : 'Unassigned',
-            department: roleLabel(active.department),
+            department: departmentLabel(active.department),
             waitingSince: stageReadyAt(visit),
             sequenceNumber: active.sequenceNumber,
             steps: sorted.map((entry) => ({

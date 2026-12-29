@@ -38,7 +38,7 @@ export default function PatientBanner({ patient }: { patient: IPatient }) {
             )}
           </div>
           <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
-            <span className="font-mono">MRN {patient.id.slice(0, 8).toUpperCase()}</span>
+            <span className="font-mono">MRN {patient.mrn ?? '—'}</span>
             {patient.phone && (
               <span className="inline-flex items-center gap-1">
                 <FaPhone className="text-[10px]" /> {patient.phone}

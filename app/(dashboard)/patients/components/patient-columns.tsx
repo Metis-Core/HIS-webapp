@@ -16,7 +16,8 @@ export function patientColumns({
   onEdit,
   onDelete,
 }: {
-  onEdit: (patient: IPatient) => void;
+  /** Omit to hide the edit action (only front desk and clinical staff may edit patients). */
+  onEdit?: (patient: IPatient) => void;
   /** Omit to hide the delete action (only administrators may archive patients). */
   onDelete?: (patient: IPatient) => void;
 }): DataTableColumn<IPatient>[] {
@@ -36,7 +37,7 @@ export function patientColumns({
             <PatientAvatar patient={patient} />
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-ink group-hover:text-brand">{patientFullName(patient)}</p>
-              <p className="mt-0.5 font-mono text-xs text-ink-muted">MRN {patient.id.slice(0, 8).toUpperCase()}</p>
+              <p className="mt-0.5 font-mono text-xs text-ink-muted">MRN {patient.mrn ?? '—'}</p>
               {patient.dateOfBirth && (
                 <p className="text-xs text-ink-muted">DOB {format(new Date(patient.dateOfBirth), 'dd MMM yyyy')}</p>
               )}
@@ -115,15 +116,17 @@ export function patientColumns({
           <Link href={`/patients/${patient.id}`} title="View" aria-label="View patient" className={actionBtn}>
             <FaEye />
           </Link>
-          <button
-            type="button"
-            title="Edit"
-            aria-label="Edit patient"
-            className={actionBtn}
-            onClick={() => onEdit(patient)}
-          >
-            <FaEdit />
-          </button>
+          {onEdit && (
+            <button
+              type="button"
+              title="Edit"
+              aria-label="Edit patient"
+              className={actionBtn}
+              onClick={() => onEdit(patient)}
+            >
+              <FaEdit />
+            </button>
+          )}
           {onDelete && (
             <button
               type="button"

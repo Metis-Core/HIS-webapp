@@ -95,14 +95,16 @@ const PURPOSE_LABEL: Record<VisitIntentEnum, string> = {
   [VisitIntentEnum.ADMISSION]: 'Admission',
 };
 
+const INTENTS: readonly string[] = Object.values(VisitIntentEnum);
+
+const isReason = (value: unknown): value is VisitIntentEnum =>
+  typeof value === 'string' && INTENTS.includes(value) && value !== VisitIntentEnum.EXAMINATION;
+
 /** The reasons booked at check-in (triage is a step, not a reason); empty for visits that predate them. */
 export function visitPurpose(visit: Pick<IVisitRecord, 'metadata'>): string[] {
   const intents = (visit.metadata as { initialIntents?: unknown } | null)?.initialIntents;
   if (!Array.isArray(intents)) return [];
-  const labels = intents
-    .filter((intent): intent is VisitIntentEnum => intent in PURPOSE_LABEL && intent !== VisitIntentEnum.EXAMINATION)
-    .map((intent) => PURPOSE_LABEL[intent]);
-  return [...new Set(labels)];
+  return [...new Set(intents.filter(isReason).map((intent) => PURPOSE_LABEL[intent]))];
 }
 
 const OPEN_STAGES: readonly QueueEntryStatusEnum[] = [
@@ -126,8 +128,9 @@ const inOrder = <T extends Stage>(entries: readonly T[] | undefined) =>
 /** Departments the patient was seen in, in pathway order; reception and stages still waiting or skipped are left out. */
 export function visitedDepartments(entries: readonly Stage[] | undefined): Department[] {
   const seen = inOrder(entries)
-    .filter((entry) => entry.department !== DepartmentEnum.RECEPTION && REACHED_STAGES.includes(entry.status))
-    .map((entry) => entry.department as Department);
+    .filter((entry) => REACHED_STAGES.includes(entry.status))
+    .map((entry): Department => entry.department)
+    .filter((department) => department !== DepartmentEnum.RECEPTION);
   return [...new Set(seen)];
 }
 
@@ -155,7 +158,7 @@ export const VISIT_STATE_STYLE: Record<VisitState, StatusStyle> = {
 export const STAGE_STATUS_STYLE: Record<QueueEntryStatusEnum, StatusStyle> = {
   [QueueEntryStatusEnum.WAITING]: { label: 'Waiting', variant: PillVariantEnum.WARNING, icon: FaHourglassHalf },
   [QueueEntryStatusEnum.CALLED]: { label: 'Called', variant: PillVariantEnum.INFO, icon: FaBullhorn },
-  [QueueEntryStatusEnum.IN_SERVICE]: { label: 'Being seen', variant: PillVariantEnum.INFO, icon: FaUserMd },
+  [QueueEntryStatusEnum.IN_SERVICE]: { label: 'In service', variant: PillVariantEnum.INFO, icon: FaUserMd },
   [QueueEntryStatusEnum.COMPLETED]: { label: 'Completed', variant: PillVariantEnum.SUCCESS, icon: FaCheckCircle },
   [QueueEntryStatusEnum.SKIPPED]: { label: 'Skipped', variant: PillVariantEnum.DEFAULT, icon: FaForward },
   [QueueEntryStatusEnum.TRANSFERRED]: { label: 'Transferred', variant: PillVariantEnum.DEFAULT, icon: FaExchangeAlt },

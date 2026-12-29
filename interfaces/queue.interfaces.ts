@@ -100,4 +100,7 @@ export interface IUpdateVisitDto {
 export interface IVisitFilters {
   page?: number;
   limit?: number;
+  patientId?: string;
+  status?: VisitStatusEnum;
+  visitType?: VisitTypeEnum;
 }

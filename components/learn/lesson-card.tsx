@@ -25,7 +25,7 @@ export default function LessonCard({ guide, lesson, done, onToggleDone }: Lesson
   const poster = lessonPoster(guide, lesson.slug);
 
   return (
-    <section id={lesson.slug} className="scroll-mt-4 rounded-xl border border-line bg-surface-raised p-5">
+    <section id={lesson.slug} className="scroll-mt-24 rounded-xl border border-line bg-surface-raised p-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex max-w-2xl flex-col gap-1.5">
           <h3 className="text-lg font-semibold text-ink">{lesson.title}</h3>

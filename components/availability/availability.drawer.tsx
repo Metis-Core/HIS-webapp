@@ -125,11 +125,7 @@ export default function AvailabilityDrawer({ open, onClose, userId, name, defaul
           {current ? (
             <>
               <AvailabilityPill status={current.status} />
-              <p className="text-sm text-ink">
-                {name && current.status !== AvailabilityStatusEnum.AVAILABLE
-                  ? `${name} is ${AVAILABILITY_LABEL[current.status].toLowerCase()} ${formatUntil(current.until)}.`
-                  : describeAvailability(current.status, current.until)}
-              </p>
+              <p className="text-sm text-ink">{describeAvailability(current.status, current.until, name)}</p>
             </>
           ) : (
             <p className="text-sm text-ink-muted">Loading…</p>
@@ -204,8 +200,9 @@ export default function AvailabilityDrawer({ open, onClose, userId, name, defaul
                 />
               </div>
               <p className="-mt-2 text-xs text-ink-muted">
-                You come back automatically the day after your last day. Leave it empty if you don&apos;t know yet — you
-                can mark yourself available whenever you return.
+                {name
+                  ? `${name} comes back automatically the day after the last day. Leave it empty if you don't know yet — you can mark them available when they return.`
+                  : "You come back automatically the day after your last day. Leave it empty if you don't know yet — you can mark yourself available whenever you return."}
               </p>
               <Input label="Note (optional)" maxLength={255} value={note} onChange={(e) => setNote(e.target.value)} />
               <Button type="submit" variant={ButtonVariantEnum.PRIMARY} loading={saving}>

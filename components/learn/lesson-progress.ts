@@ -31,10 +31,10 @@ const write = (key: string, value: string | null) => {
   try {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
+    window.dispatchEvent(new Event(CHANGED));
   } catch {
-    return;
+    // Storage is full or blocked, so nothing is kept on this device.
   }
-  window.dispatchEvent(new Event(CHANGED));
 };
 
 const parseDone = (raw: string) => {

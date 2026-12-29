@@ -1,6 +1,7 @@
 'use client';
 
 import useSWR from 'swr';
+import { extractErrorMessage } from '@/helpers/errors';
 import { asList } from '@/hooks/utils';
 
 export function RecordCard({
@@ -39,10 +40,17 @@ export default function PatientRecordsPanel<T>({
   emptyMessage: string;
   renderItem: (item: T) => React.ReactNode;
 }) {
-  const { data, isLoading } = useSWR<unknown>(url);
+  const { data, isLoading, error } = useSWR<unknown>(url);
   const items = asList<T>(data);
 
   if (isLoading) return <p className="py-10 text-center text-sm text-zinc-500">Loading…</p>;
+  if (error && !items.length) {
+    return (
+      <p role="alert" className="rounded-lg bg-critical-soft px-3 py-2 text-sm text-critical">
+        Couldn&apos;t load these records. {extractErrorMessage(error)}
+      </p>
+    );
+  }
   if (!items.length) return <p className="py-10 text-center text-sm text-zinc-500">{emptyMessage}</p>;
 
   return (

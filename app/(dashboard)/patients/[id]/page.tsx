@@ -8,9 +8,11 @@ import { Button, PatientDrawer } from '@/components';
 import { ButtonVariantEnum, ModalDrawerModeEnum } from '@/enum';
 import { api } from '@/helpers/axios';
 import { toPatientPayload } from '@/helpers/patients.service';
+import { roleInGroup } from '@/helpers/role-groups';
 import { toastPromise } from '@/helpers/toast';
 import { usePatient } from '@/hooks';
 import type { PatientFormValues } from '@/interfaces';
+import { useAuth } from '@/providers';
 
 function DetailSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -33,6 +35,8 @@ function DetailField({ label, value }: { label: string; value?: string | null })
 export default function PatientOverviewPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const { effectiveRole } = useAuth();
+  const canEdit = roleInGroup(effectiveRole, 'FRONT_DESK_CLINICAL');
   const { patient, mutate } = usePatient(params.id);
   const [drawerMode, setDrawerMode] = useState<ModalDrawerModeEnum | null>(null);
 
@@ -61,15 +65,17 @@ export default function PatientOverviewPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-end">
-        <Button
-          type="button"
-          variant={ButtonVariantEnum.SECONDARY}
-          onClick={() => setDrawerMode(ModalDrawerModeEnum.EDIT)}
-        >
-          <FaEdit /> Edit patient
-        </Button>
-      </div>
+      {canEdit && (
+        <div className="flex items-center justify-end">
+          <Button
+            type="button"
+            variant={ButtonVariantEnum.SECONDARY}
+            onClick={() => setDrawerMode(ModalDrawerModeEnum.EDIT)}
+          >
+            <FaEdit /> Edit patient
+          </Button>
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <DetailSection title="Personal details">

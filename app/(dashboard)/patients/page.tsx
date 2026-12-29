@@ -62,6 +62,8 @@ function PatientsView() {
   const confirm = useConfirm();
   const searchParams = useSearchParams();
   const canTriage = roleInGroup(effectiveRole, 'FRONT_DESK_CLINICAL');
+  // Registering and editing patients is front desk and clinical work; others only read records.
+  const canEdit = roleInGroup(effectiveRole, 'FRONT_DESK_CLINICAL');
   const canDelete = roleInGroup(effectiveRole, 'ADMINS');
   const canCheckIn = roleInGroup(effectiveRole, 'CHECK_IN_STAFF');
   // One guided step (R8): a newly registered patient goes straight to the check-in receipt.
@@ -149,12 +151,16 @@ function PatientsView() {
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm text-ink-muted">Register, search, check in and triage patients.</p>
+          <p className="text-sm text-ink-muted">
+            {canEdit ? 'Register, search, check in and triage patients.' : 'Search patients and read their records.'}
+          </p>
         </div>
-        <Button type="button" variant={ButtonVariantEnum.PRIMARY} onClick={openAdd}>
-          <FaPlus className="text-xs" />
-          New patient
-        </Button>
+        {canEdit && (
+          <Button type="button" variant={ButtonVariantEnum.PRIMARY} onClick={openAdd}>
+            <FaPlus className="text-xs" />
+            New patient
+          </Button>
+        )}
       </div>
 
       {canTriage && (
@@ -179,7 +185,10 @@ function PatientsView() {
               rows={patients}
               rowKey={(patient) => patient.id}
               rowClassName={() => 'group transition hover:bg-surface'}
-              columns={patientColumns({ onEdit: openEdit, onDelete: canDelete ? handleDelete : undefined })}
+              columns={patientColumns({
+                onEdit: canEdit ? openEdit : undefined,
+                onDelete: canDelete ? handleDelete : undefined,
+              })}
               empty={
                 <div className="px-6 py-16 text-center">
                   <div className="mx-auto flex max-w-sm flex-col items-center gap-2 text-ink-muted">
@@ -190,7 +199,11 @@ function PatientsView() {
                       {isLoading ? 'Loading patients…' : error ? "Couldn't load patients" : 'No patients found'}
                     </p>
                     <p className="text-xs">
-                      {error ? extractErrorMessage(error) : 'Try adjusting your filters or add a new patient.'}
+                      {error
+                        ? extractErrorMessage(error)
+                        : canEdit
+                          ? 'Try adjusting your filters or add a new patient.'
+                          : 'Try adjusting your filters.'}
                     </p>
                   </div>
                 </div>

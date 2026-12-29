@@ -4,7 +4,14 @@ import useSWR, { useSWRConfig } from 'swr';
 import { keyStartsWith, useCrudList } from './use-crud-list';
 import { DepartmentEnum, VisitEndpointEnum } from '@/enum';
 import visitsService from '@/helpers/visits.service';
-import type { IPagination, IQueueEntryRecord, IUpdateVisitDto, IVisitFilters, IVisitRecord } from '@/interfaces';
+import type {
+  IPagination,
+  IQueueEntryRecord,
+  IUpdateVisitDto,
+  IVisitFilters,
+  IVisitRecord,
+  IVisitTimeline,
+} from '@/interfaces';
 import { pageInfo } from '@/helpers/pagination';
 
 const isVisitKey = (key: unknown) => typeof key === 'string' && key.startsWith(VisitEndpointEnum.BASE);
@@ -18,8 +25,9 @@ export function useRefreshQueues() {
   return () => mutate((key) => typeof key === 'string' && QUEUE_PREFIXES.some((prefix) => key.startsWith(prefix)));
 }
 
-export function useVisits(filters: IVisitFilters = {}) {
-  const list = useCrudList(visitsService, filters, { invalidates: keyStartsWith(VisitEndpointEnum.BASE) });
+/** Visit history, newest first; filter by patient, status or visit type. */
+export function useVisits(filters: IVisitFilters = {}, { enabled = true }: { enabled?: boolean } = {}) {
+  const list = useCrudList(visitsService, filters, { invalidates: keyStartsWith(VisitEndpointEnum.BASE), enabled });
   return {
     visits: list.items,
     total: list.total,
@@ -27,6 +35,7 @@ export function useVisits(filters: IVisitFilters = {}) {
     page: list.pagination.page,
     limit: list.pagination.limit,
     isLoading: list.isLoading,
+    isValidating: list.isValidating,
     error: list.error,
     createVisit: list.create,
     updateVisit: (id: string, dto: IUpdateVisitDto) => list.thenInvalidate(visitsService.replace(id, dto)),
@@ -37,6 +46,13 @@ export function useVisit(id: string | null | undefined) {
   const key = id ? `${VisitEndpointEnum.BASE}/${id}` : null;
   const { data, error, isLoading, mutate } = useSWR<IVisitRecord>(key);
   return { visit: data, isLoading, error, mutate };
+}
+
+/** Each stage of one visit with when the patient was ready, how long they waited, and who saw them. */
+export function useVisitTimeline(visitId: string | null | undefined) {
+  const key = visitId ? `${VisitEndpointEnum.BASE}/${visitId}/timeline` : null;
+  const { data, error, isLoading, mutate } = useSWR<IVisitTimeline>(key);
+  return { timeline: data, isLoading, error, mutate };
 }
 
 export function useVisitQueues(filters: IVisitFilters = {}) {

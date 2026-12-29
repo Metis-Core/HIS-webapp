@@ -43,9 +43,10 @@ import {
 import pharmacyService from '@/helpers/pharmacy.service';
 import { inventoryItemsService } from '@/helpers/inventory.service';
 import { MAX_PAGE_SIZE } from '@/helpers/pagination';
+import { canActOnStage, roleInGroup } from '@/helpers/role-groups';
 import type { IPrescription, IQueueEntryRecord } from '@/interfaces';
 import PriorityBadge from '@/components/queue/priority-badge';
-import { useConfirm } from '@/providers';
+import { useAuth, useConfirm } from '@/providers';
 
 type TabId = 'waiting' | 'pending' | 'all' | 'medications';
 
@@ -61,6 +62,11 @@ const statusVariant: Record<PrescriptionStatusEnum, PillVariantEnum> = {
 
 export default function PharmacyPage() {
   const confirm = useConfirm();
+  const { effectiveRole } = useAuth();
+  // Mirrors the API: pharmacists and administrators dispense; doctors and administrators cancel.
+  const canDispense = roleInGroup(effectiveRole, 'DISPENSERS');
+  const canCancel = roleInGroup(effectiveRole, 'PROVIDERS');
+  const canWorkQueue = canActOnStage(effectiveRole, DepartmentEnum.MAIN_PHARMACY);
   const [tab, setTab] = useState<TabId>('waiting');
   const rxList = usePagedSearch('rxPage');
   const { prescriptions, pagination, dispensePrescription, cancelPrescription } = usePrescriptions({
@@ -153,9 +159,15 @@ export default function PharmacyPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader description="Prescription queue — dispense from active stores and record cancellations." />
+      <PageHeader
+        description={
+          canDispense
+            ? 'Prescription queue — dispense from active stores.'
+            : 'Prescription queue — see who is waiting and what has been dispensed.'
+        }
+      />
 
-      {!hasStore && (
+      {canDispense && !hasStore && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-status-watch/40 bg-status-watch/10 p-3 text-sm text-status-watch">
           <div>
             <p className="font-semibold">No active inventory store</p>
@@ -192,6 +204,8 @@ export default function PharmacyPage() {
       {tab === 'waiting' ? (
         <WaitingPharmacyQueue
           entries={waiting}
+          canWorkQueue={canWorkQueue}
+          canDispense={canDispense}
           onCall={async (e) => {
             try {
               await callEntry(e.id);
@@ -251,8 +265,8 @@ export default function PharmacyPage() {
             <PrescriptionsTable
               rows={prescriptions}
               pagination={<Pagination {...pagination} onPageChange={rxList.setPage} label="Prescription pages" />}
-              onDispense={(p) => dispenseAll([p])}
-              onCancel={cancel}
+              onDispense={canDispense ? (p) => dispenseAll([p]) : undefined}
+              onCancel={canCancel ? cancel : undefined}
             />
           )}
         </>
@@ -370,6 +384,9 @@ function MedicationsCatalog({ storeId }: { storeId: string }) {
 }
 
 interface WaitingActionsProps {
+  /** Call, start, complete and skip: the pharmacy queue's own staff only. */
+  canWorkQueue: boolean;
+  canDispense: boolean;
   onCall: (e: IQueueEntryRecord) => void;
   onStart: (e: IQueueEntryRecord) => void;
   onDispenseAll: (list: IPrescription[]) => void;
@@ -422,7 +439,7 @@ function WaitingPharmacyQueue({ entries, ...actions }: WaitingActionsProps & { e
             </Pill>
           ),
         },
-        {
+        (actions.canWorkQueue || actions.canDispense) && {
           key: 'actions',
           header: 'Actions',
           align: 'right',
@@ -449,6 +466,8 @@ function OpenPrescriptionItems({ entry }: { entry: IQueueEntryRecord }) {
 
 function WaitingActions({
   entry: e,
+  canWorkQueue,
+  canDispense,
   onCall,
   onStart,
   onDispenseAll,
@@ -458,15 +477,27 @@ function WaitingActions({
   const rx = useOpenPrescriptions(e);
   return (
     <div className="flex justify-end gap-3">
-      {e.status === QueueEntryStatusEnum.WAITING && <RowAction onClick={() => onCall(e)}>Call</RowAction>}
-      {e.status !== QueueEntryStatusEnum.IN_SERVICE && <RowAction onClick={() => onStart(e)}>Start</RowAction>}
-      {rx.length > 0 && <RowAction onClick={() => onDispenseAll(rx)}>Dispense</RowAction>}
-      <button type="button" onClick={() => onComplete(e)} className="text-xs font-medium text-normal hover:opacity-80">
-        Complete
-      </button>
-      <button type="button" onClick={() => onSkip(e)} className="text-xs font-medium text-ink-muted hover:text-ink">
-        Skip
-      </button>
+      {canWorkQueue && e.status === QueueEntryStatusEnum.WAITING && (
+        <RowAction onClick={() => onCall(e)}>Call</RowAction>
+      )}
+      {canWorkQueue && e.status !== QueueEntryStatusEnum.IN_SERVICE && (
+        <RowAction onClick={() => onStart(e)}>Start</RowAction>
+      )}
+      {canDispense && rx.length > 0 && <RowAction onClick={() => onDispenseAll(rx)}>Dispense</RowAction>}
+      {canWorkQueue && (
+        <>
+          <button
+            type="button"
+            onClick={() => onComplete(e)}
+            className="text-xs font-medium text-normal hover:opacity-80"
+          >
+            Complete
+          </button>
+          <button type="button" onClick={() => onSkip(e)} className="text-xs font-medium text-ink-muted hover:text-ink">
+            Skip
+          </button>
+        </>
+      )}
     </div>
   );
 }
@@ -479,8 +510,10 @@ function PrescriptionsTable({
 }: {
   rows: IPrescription[];
   pagination: ReactNode;
-  onDispense: (p: IPrescription) => void;
-  onCancel: (p: IPrescription) => void;
+  /** Omitted for roles the API does not allow to dispense. */
+  onDispense?: (p: IPrescription) => void;
+  /** Omitted for roles the API does not allow to cancel. */
+  onCancel?: (p: IPrescription) => void;
 }) {
   return (
     <div className="overflow-hidden rounded-lg border border-line bg-surface-raised">
@@ -541,15 +574,15 @@ function PrescriptionsTable({
                   <DocumentButton endpoint={DocumentEndpointEnum.PRESCRIPTION} id={p.id}>
                     Print
                   </DocumentButton>
-                  {!complete && (
-                    <>
-                      <Button type="button" variant={ButtonVariantEnum.PRIMARY} onClick={() => onDispense(p)}>
-                        Dispense
-                      </Button>
-                      <RowAction danger onClick={() => onCancel(p)}>
-                        Cancel
-                      </RowAction>
-                    </>
+                  {!complete && onDispense && (
+                    <Button type="button" variant={ButtonVariantEnum.PRIMARY} onClick={() => onDispense(p)}>
+                      Dispense
+                    </Button>
+                  )}
+                  {!complete && onCancel && (
+                    <RowAction danger onClick={() => onCancel(p)}>
+                      Cancel
+                    </RowAction>
                   )}
                 </div>
               );

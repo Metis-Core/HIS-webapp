@@ -60,13 +60,18 @@ export const formatShortUntil = (iso: string | null) => {
     : end.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 };
 
-export function describeAvailability(status: AvailabilityStatusEnum, until: string | null): string {
-  if (status === AvailabilityStatusEnum.AVAILABLE) return "You're available. New patients can be assigned to you.";
-  const when = formatShortUntil(until);
+/** The current status in words: for the signed-in user, or for a colleague when their `name` is given. */
+export function describeAvailability(status: AvailabilityStatusEnum, until: string | null, name?: string): string {
+  if (status === AvailabilityStatusEnum.AVAILABLE) {
+    return name
+      ? `${name} is available. New patients can be assigned to them.`
+      : "You're available. New patients can be assigned to you.";
+  }
+  const subject = name ? `${name} is` : "You're";
   const label = AVAILABILITY_LABEL[status].toLowerCase();
-  return when
-    ? `You're ${label} until ${when}. You'll be available again automatically.`
-    : `You're ${label} until you mark yourself available.`;
+  const when = formatShortUntil(until);
+  if (when) return `${subject} ${label} until ${when}. ${name ? 'They' : 'You'}'ll be available again automatically.`;
+  return name ? `${name} is ${label} until marked available.` : `You're ${label} until you mark yourself available.`;
 }
 
 export const minutesLeftToday = (cap: number) => {

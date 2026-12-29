@@ -8,13 +8,17 @@ import PriorityBadge from '@/components/queue/priority-badge';
 import DataTable from '@/components/tables/data-table';
 import { ButtonVariantEnum, DepartmentEnum, PillVariantEnum, QueueEntryStatusEnum } from '@/enum';
 import { extractErrorMessage } from '@/helpers/errors';
+import { toastPromise } from '@/helpers/toast';
 import { useDepartmentQueue } from '@/hooks';
+import type { IQueueEntryRecord } from '@/interfaces';
+import { useConfirm } from '@/providers';
 
 const minutesSince = (iso: string | Date) => Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
 
 /** Mothers and babies waiting for antenatal, birth, postnatal or immunization care; records are entered on the visit. */
 export default function MaternityWaiting() {
   const { entries, call, skip } = useDepartmentQueue(DepartmentEnum.ANTENATAL);
+  const confirm = useConfirm();
 
   const run = async (action: () => Promise<unknown>, done: string) => {
     try {
@@ -23,6 +27,20 @@ export default function MaternityWaiting() {
     } catch (err) {
       toast.error(extractErrorMessage(err, 'Something went wrong — retry'));
     }
+  };
+
+  const confirmSkip = async (entry: IQueueEntryRecord) => {
+    const patient = entry.visit?.patient;
+    const ok = await confirm({
+      title: patient ? `Skip ${patient.firstName} ${patient.lastName}?` : 'Skip this patient?',
+      confirmLabel: 'Skip patient',
+    });
+    if (!ok) return;
+    await toastPromise(skip(entry.id), {
+      loading: 'Skipping…',
+      success: 'Skipped',
+      error: "Couldn't skip — retry",
+    });
   };
 
   return (
@@ -87,11 +105,7 @@ export default function MaternityWaiting() {
               >
                 Open visit
               </Link>
-              <Button
-                type="button"
-                variant={ButtonVariantEnum.SECONDARY}
-                onClick={() => void run(() => skip(entry.id), 'Skipped')}
-              >
+              <Button type="button" variant={ButtonVariantEnum.SECONDARY} onClick={() => void confirmSkip(entry)}>
                 Skip
               </Button>
             </div>
