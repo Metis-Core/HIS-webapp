@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Geist_Mono, Inter } from 'next/font/google';
 import { Toaster } from 'sonner';
 import NotificationStream from '@/components/layout/notification-stream';
-import { AuthProvider, SidebarProvider, SwrProvider } from '@/providers';
+import { AuthProvider, ConfirmProvider, SidebarProvider, SwrProvider } from '@/providers';
 import './globals.css';
 
 const inter = Inter({
@@ -31,7 +31,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <AuthProvider>
           <SwrProvider>
             <NotificationStream />
-            <SidebarProvider>{children}</SidebarProvider>
+            <ConfirmProvider>
+              <SidebarProvider>{children}</SidebarProvider>
+            </ConfirmProvider>
           </SwrProvider>
         </AuthProvider>
         <Toaster

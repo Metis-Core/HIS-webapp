@@ -42,6 +42,7 @@ const stageIcons: Record<QueueStageEnum, IconType> = {
   [QueueStageEnum.ANTENATAL]: FaBaby,
   [QueueStageEnum.PHARMACY]: FaPills,
   [QueueStageEnum.SURGERY]: FaProcedures,
+  [QueueStageEnum.WARD]: FaBed,
   [QueueStageEnum.POSTOPERATIVE]: FaBed,
   [QueueStageEnum.DISCHARGE]: FaDoorOpen,
   [QueueStageEnum.FOLLOWUP]: FaCalendarCheck,

@@ -7,7 +7,8 @@ import { Button, Dropdown, Input } from '@/components';
 import LabTestPicker from '@/components/consultation/lab-test-picker';
 import { ButtonVariantEnum, LabPriorityEnum } from '@/enum';
 import consultationsService from '@/helpers/consultations.service';
-import { extractErrorMessage } from '@/helpers/errors';
+import { formatUGX } from '@/helpers/format';
+import { toastPromise } from '@/helpers/toast';
 import type { ILabTest, IOption } from '@/interfaces';
 
 const priorityOptions: IOption[] = Object.values(LabPriorityEnum).map((v) => ({ label: v, value: v }));
@@ -36,18 +37,15 @@ export default function LabOrderForm({ consultationId, onOrdered }: LabOrderForm
         clinicalNotes: notes.trim() || undefined,
         items: selected.map((t) => ({ testId: t.id })),
       };
-      await toast
-        .promise(consultationsService.orderLabs(consultationId, dto), {
-          loading: 'Sending order to lab…',
-          success: 'Order sent to laboratory',
-          error: (err) => extractErrorMessage(err, "Couldn't send — retry"),
-        })
-        .unwrap();
+      const { ok } = await toastPromise(consultationsService.orderLabs(consultationId, dto), {
+        loading: 'Sending order to lab…',
+        success: 'Order sent to laboratory',
+        error: "Couldn't send — retry",
+      });
+      if (!ok) return;
       setSelected([]);
       setNotes('');
       await onOrdered();
-    } catch {
-      // The toast already reported the failure.
     } finally {
       setBusy(false);
     }
@@ -74,7 +72,7 @@ export default function LabOrderForm({ consultationId, onOrdered }: LabOrderForm
       <div className="flex items-center justify-end gap-4">
         {count > 0 && (
           <span className="text-sm text-ink-muted">
-            Total <span className="font-semibold tabular-nums text-ink">UGX {total.toLocaleString()}</span>
+            Total <span className="font-semibold tabular-nums text-ink">{formatUGX(total)}</span>
           </span>
         )}
         <Button type="button" variant={ButtonVariantEnum.PRIMARY} loading={busy} onClick={submit}>

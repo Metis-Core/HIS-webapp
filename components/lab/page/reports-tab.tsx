@@ -4,18 +4,16 @@ import { useState } from 'react';
 import { FaDownload, FaFlask } from 'react-icons/fa';
 import { toast } from 'sonner';
 import { Button, EmptyState, Pagination } from '@/components';
+import DataTable from '@/components/tables/data-table';
 import { ButtonVariantEnum } from '@/enum';
 import { extractErrorMessage } from '@/helpers/errors';
+import { todayInput } from '@/helpers/format';
 import { labWorkService } from '@/helpers/lab-work.service';
 import { useLabReport, useUrlPage } from '@/hooks';
 import type { ILabReportFilters, ILabTest } from '@/interfaces';
-import { TD, TH } from './lab-filters';
 import ReportFilters, { AGE_BAND_LABEL } from './report-filters';
 
-const firstOfMonth = () => {
-  const d = new Date();
-  return new Date(d.getFullYear(), d.getMonth(), 1).toLocaleDateString('en-CA');
-};
+const firstOfMonth = () => `${todayInput().slice(0, 8)}01`;
 
 /** L11: verified results by test, sex and age band, with CSV export of the same filters. */
 export default function ReportsTab() {
@@ -50,36 +48,28 @@ export default function ReportsTab() {
         </Button>
       </div>
       <div className="overflow-hidden rounded-lg border border-line bg-surface-raised">
-        {rows.length === 0 ? (
-          <EmptyState message="No verified results for these filters" icon={FaFlask} />
-        ) : (
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-line bg-surface text-ink-muted">
-              <tr>
-                <th className={TH}>Test</th>
-                <th className={TH}>Sex</th>
-                <th className={TH}>Age band</th>
-                <th className={`${TH} text-right`}>Total</th>
-                <th className={`${TH} text-right`}>Abnormal</th>
-                <th className={`${TH} text-right`}>Critical</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={`${r.testId}-${r.gender}-${r.ageBand}`} className="border-b border-line last:border-0">
-                  <td className={TD}>
-                    <span className="font-mono text-xs">{r.testCode}</span> {r.testName}
-                  </td>
-                  <td className={`${TD} capitalize`}>{r.gender}</td>
-                  <td className={TD}>{r.ageBand ? AGE_BAND_LABEL[r.ageBand] : 'Unknown'}</td>
-                  <td className={`${TD} text-right tabular-nums`}>{r.total}</td>
-                  <td className={`${TD} text-right tabular-nums`}>{r.abnormal}</td>
-                  <td className={`${TD} text-right tabular-nums`}>{r.critical}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+        <DataTable
+          caption="Verified results by test, sex and age band"
+          rows={rows}
+          rowKey={(r) => `${r.testId}-${r.gender}-${r.ageBand}`}
+          empty={<EmptyState message="No verified results for these filters" icon={FaFlask} />}
+          columns={[
+            {
+              key: 'test',
+              header: 'Test',
+              cell: (r) => (
+                <>
+                  <span className="font-mono text-xs">{r.testCode}</span> {r.testName}
+                </>
+              ),
+            },
+            { key: 'sex', header: 'Sex', className: 'capitalize', cell: (r) => r.gender },
+            { key: 'ageBand', header: 'Age band', cell: (r) => (r.ageBand ? AGE_BAND_LABEL[r.ageBand] : 'Unknown') },
+            { key: 'total', header: 'Total', align: 'right', className: 'tabular-nums', cell: (r) => r.total },
+            { key: 'abnormal', header: 'Abnormal', align: 'right', className: 'tabular-nums', cell: (r) => r.abnormal },
+            { key: 'critical', header: 'Critical', align: 'right', className: 'tabular-nums', cell: (r) => r.critical },
+          ]}
+        />
         <Pagination {...pagination} loading={isLoading} onPageChange={setPage} label="Lab report pages" />
       </div>
     </div>

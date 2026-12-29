@@ -223,8 +223,7 @@ export default function PatientDrawer({ mode, patient, onClose, onSave, onEdit }
           initialValues={toFormValues(patient)}
           validationSchema={schema}
           onSubmit={async (values, { resetForm }) => {
-            await onSave(values);
-            resetForm();
+            if (await onSave(values)) resetForm();
           }}
           className="flex h-full flex-col gap-8"
         >

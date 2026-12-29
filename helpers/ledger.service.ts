@@ -1,8 +1,9 @@
 import { api } from './axios';
 import { buildQuery } from './crud.service';
 import { unwrapData } from './envelope';
-import { LedgerEndpointEnum, OrderEndpointEnum } from '@/enum';
+import { ChargeEndpointEnum, LedgerEndpointEnum, OrderEndpointEnum } from '@/enum';
 import type {
+  IAdjustChargePriceDto,
   ICloseDayDto,
   ICreateProcedureOrderDto,
   IDayClosing,
@@ -14,11 +15,8 @@ import type {
   IProcedureOrderFilters,
   IRecordPaymentDto,
   IUpdateOrderStatusDto,
+  IVisitCharge,
 } from '@/interfaces';
-
-type Envelope<T> = { status: 'success'; data: T } | T;
-
-const unwrap = <T>(body: Envelope<T>): T => unwrapData(body as { status: 'success'; data: T });
 
 /** Opens a PDF the API streams behind authentication in a new tab. */
 export async function openPdf(path: string): Promise<void> {
@@ -39,13 +37,17 @@ export const ledgerService = {
   invoicePdf: (id: string) => openPdf(`${LedgerEndpointEnum.INVOICES}/${id}/pdf`),
   receiptPdf: (paymentId: string) => openPdf(`${LedgerEndpointEnum.PAYMENTS}/${paymentId}/receipt`),
 
-  record: async (dto: IRecordPaymentDto) => unwrap<IPayment>((await api.post(LedgerEndpointEnum.PAYMENTS, dto)).data),
+  record: async (dto: IRecordPaymentDto) =>
+    unwrapData<IPayment>((await api.post(LedgerEndpointEnum.PAYMENTS, dto)).data),
 
   voidPayment: async (id: string, reason: string) =>
-    unwrap<IPayment>((await api.post(`${LedgerEndpointEnum.PAYMENTS}/${id}/void`, { reason })).data),
+    unwrapData<IPayment>((await api.post(`${LedgerEndpointEnum.PAYMENTS}/${id}/void`, { reason })).data),
 
   closeDay: async (dto: ICloseDayDto) =>
-    unwrap<IDayClosing>((await api.post(LedgerEndpointEnum.DAY_CLOSINGS, dto)).data),
+    unwrapData<IDayClosing>((await api.post(LedgerEndpointEnum.DAY_CLOSINGS, dto)).data),
+
+  adjustChargePrice: async (chargeId: string, dto: IAdjustChargePriceDto) =>
+    unwrapData<IVisitCharge>((await api.patch(`${ChargeEndpointEnum.BASE}/${chargeId}/price`, dto)).data),
 
   reopenDay: async (date: string) => {
     await api.delete(`${LedgerEndpointEnum.DAY_CLOSINGS}/${date}`);
@@ -56,10 +58,10 @@ export const ordersService = {
   listUrl: (filters: IProcedureOrderFilters = {}) => `${OrderEndpointEnum.BASE}${buildQuery(filters)}`,
 
   place: async (dto: ICreateProcedureOrderDto) =>
-    unwrap<IProcedureOrder>((await api.post(OrderEndpointEnum.BASE, dto)).data),
+    unwrapData<IProcedureOrder>((await api.post(OrderEndpointEnum.BASE, dto)).data),
 
   advance: async (id: string, dto: IUpdateOrderStatusDto) =>
-    unwrap<IProcedureOrder>((await api.patch(`${OrderEndpointEnum.BASE}/${id}/status`, dto)).data),
+    unwrapData<IProcedureOrder>((await api.patch(`${OrderEndpointEnum.BASE}/${id}/status`, dto)).data),
 };
 
 export type { IInvoiceDetails };

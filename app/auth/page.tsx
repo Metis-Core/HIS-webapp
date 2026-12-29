@@ -1,11 +1,18 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useRef, useState, type RefObject } from 'react';
 import Image from 'next/image';
+import { useSearchParams } from 'next/navigation';
+import { useFormikContext } from 'formik';
 import { toast } from 'sonner';
 import * as Yup from 'yup';
 import { Button, Form, FormInput, MetisFooter } from '@/components';
+import NewHereGuide from '@/components/learn/new-here-guide';
+import { NEXT_PARAM } from '@/helpers/next-path';
+import type { IAuthError } from '@/interfaces';
 import { useAuth } from '@/providers';
+import ForgotPasswordDialog from './forgot-password-dialog';
+import { FormAlert } from './form-alert';
 
 interface LoginFormValues {
   identifier: string;
@@ -20,21 +27,37 @@ const schema = Yup.object({
 const initialValues: LoginFormValues = { identifier: '', password: '' };
 
 export default function AuthPage() {
+  return (
+    <Suspense fallback={null}>
+      <SignIn />
+    </Suspense>
+  );
+}
+
+function SignIn() {
   const { login } = useAuth();
+  const next = useSearchParams().get(NEXT_PARAM);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [forgotFor, setForgotFor] = useState<string | null>(null);
+  const forgotButton = useRef<HTMLButtonElement>(null);
 
   const handleSubmit = async (values: LoginFormValues) => {
     setSubmitError(null);
     setLoading(true);
     try {
-      await login(values);
+      await login(values, next);
       toast.success('Signed in');
-    } catch (err: any) {
-      setSubmitError(err?.message ?? 'Invalid credentials. Try again.');
+    } catch (err: unknown) {
+      setSubmitError((err as IAuthError | undefined)?.message ?? 'Invalid credentials. Try again.');
     } finally {
       setLoading(false);
     }
+  };
+
+  const closeForgot = () => {
+    setForgotFor(null);
+    forgotButton.current?.focus();
   };
 
   return (
@@ -92,29 +115,43 @@ export default function AuthPage() {
               autoComplete="current-password"
               required
             />
-            {submitError && (
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-md border border-critical/30 bg-critical-soft px-3 py-2 text-sm text-critical"
-              >
-                <span aria-hidden className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-critical" />
-                <p>{submitError}</p>
-              </div>
-            )}
+            {submitError && <FormAlert>{submitError}</FormAlert>}
             <div className="flex justify-end">
-              <button type="button" className="text-sm font-medium text-primary hover:text-primary-hover">
-                Forgot password?
-              </button>
+              <ForgotPasswordButton buttonRef={forgotButton} onOpen={setForgotFor} />
             </div>
             <Button type="submit" loading={loading} className="mt-1 w-full">
               Sign in
             </Button>
           </Form>
 
+          <NewHereGuide />
           <p className="text-center text-xs text-ink-muted">Authorized staff only.</p>
         </div>
       </div>
       <MetisFooter />
+      {forgotFor !== null && <ForgotPasswordDialog initialIdentifier={forgotFor} onClose={closeForgot} />}
     </div>
+  );
+}
+
+/** Inside the sign-in form so the dialog can start with whatever was typed as the username. */
+function ForgotPasswordButton({
+  buttonRef,
+  onOpen,
+}: {
+  buttonRef: RefObject<HTMLButtonElement | null>;
+  onOpen: (identifier: string) => void;
+}) {
+  const { values } = useFormikContext<LoginFormValues>();
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      aria-haspopup="dialog"
+      onClick={() => onOpen(values.identifier.trim())}
+      className="text-sm font-medium text-primary hover:text-primary-hover"
+    >
+      Forgot password?
+    </button>
   );
 }

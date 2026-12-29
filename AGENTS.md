@@ -173,6 +173,7 @@ The folder structure **is** the module boundary. Follow this shape:
 app/
 ├─ layout.tsx                     — root: fonts, <Toaster />, providers
 ├─ auth/                          — minimal chrome, no sidebar
+├─ learn/                         — Learning centre: its own shell (top bar, module nav), signed-in only
 ├─ (dashboard)/
 │  ├─ layout.tsx                  — persistent shell (sidebar + topbar + @modal slot)
 │  ├─ @modal/                     — parallel route for quick-action overlays
@@ -194,8 +195,7 @@ app/
 │  │  └─ inventory/page.tsx
 │  ├─ inventory/[dept]/page.tsx
 │  ├─ queue/…
-│  ├─ lab/…
-│  └─ appointments/…
+│  └─ lab/…
 ```
 
 **Rules the agent must apply:**
@@ -259,3 +259,11 @@ When building or modifying UI, prefer these patterns (many already exist under `
 ## 9. When in doubt
 
 Optimize for the nurse with 30 seconds and five patients waiting. If a change makes the screen prettier but slower to scan, it is the wrong change.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

@@ -1,12 +1,37 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { FaBoxes, FaClipboardList, FaPills, FaSearch } from 'react-icons/fa';
+import { FaBoxes, FaClipboardList, FaExclamationTriangle, FaPills, FaSearch } from 'react-icons/fa';
 import { toast } from 'sonner';
-import { Button, DocumentButton, EmptyState, Input, PageHeader, Pagination, Pill, Stats, Tabs } from '@/components';
+import {
+  Button,
+  DataTable,
+  DocumentButton,
+  EmptyState,
+  Input,
+  PageHeader,
+  Pagination,
+  Pill,
+  RowAction,
+  Stats,
+  Tabs,
+} from '@/components';
+import CloseRemainingModal from '@/components/pharmacy/close-remaining.modal';
+import DispenseDrawer from '@/components/pharmacy/dispense.drawer';
+import {
+  OPEN_PRESCRIPTION_STATUSES,
+  dispenseActionLabel,
+  hasStillDue,
+  isOpenPrescription,
+} from '@/components/pharmacy/pharmacy-format';
+import PrescriptionItems from '@/components/pharmacy/prescription-items';
+import PrescriptionStatusPill from '@/components/pharmacy/prescription-status-pill';
+import { useOpenPrescriptions } from '@/components/pharmacy/use-open-prescriptions';
 import { extractErrorMessage } from '@/helpers/errors';
+import { formatAmount, formatDay } from '@/helpers/format';
 import { formatStockQuantity } from '@/helpers/inventory.format';
+import { toastPromise } from '@/helpers/toast';
 import {
   DocumentEndpointEnum,
   ButtonVariantEnum,
@@ -29,28 +54,31 @@ import {
 import pharmacyService from '@/helpers/pharmacy.service';
 import { inventoryItemsService } from '@/helpers/inventory.service';
 import { MAX_PAGE_SIZE } from '@/helpers/pagination';
+import { canActOnStage, roleInGroup } from '@/helpers/role-groups';
 import type { IPrescription, IQueueEntryRecord } from '@/interfaces';
 import PriorityBadge from '@/components/queue/priority-badge';
+import { useAuth, useConfirm } from '@/providers';
 
 type TabId = 'waiting' | 'pending' | 'all' | 'medications';
 
-// "Pending" work = not started or partly dispensed.
-const OPEN_STATUSES = [PrescriptionStatusEnum.PENDING, PrescriptionStatusEnum.PARTIALLY_DISPENSED];
-
-const statusVariant: Record<PrescriptionStatusEnum, PillVariantEnum> = {
-  [PrescriptionStatusEnum.PENDING]: PillVariantEnum.WARNING,
-  [PrescriptionStatusEnum.PARTIALLY_DISPENSED]: PillVariantEnum.INFO,
-  [PrescriptionStatusEnum.DISPENSED]: PillVariantEnum.SUCCESS,
-  [PrescriptionStatusEnum.CANCELLED]: PillVariantEnum.DANGER,
-};
-
 export default function PharmacyPage() {
+  const confirm = useConfirm();
+  const { effectiveRole } = useAuth();
+  // Mirrors the API: pharmacists and administrators dispense and close what won't be given;
+  // doctors and administrators cancel.
+  const canDispense = roleInGroup(effectiveRole, 'DISPENSERS');
+  const canCancel = roleInGroup(effectiveRole, 'PROVIDERS');
+  const canWorkQueue = canActOnStage(effectiveRole, DepartmentEnum.MAIN_PHARMACY);
   const [tab, setTab] = useState<TabId>('waiting');
+  const [dispensing, setDispensing] = useState<IPrescription[] | null>(null);
+  const [closing, setClosing] = useState<IPrescription[] | null>(null);
+  const closeDispenseDrawer = useCallback(() => setDispensing(null), []);
+  const closeReasonModal = useCallback(() => setClosing(null), []);
   const rxList = usePagedSearch('rxPage');
-  const { prescriptions, pagination, dispensePrescription, cancelPrescription } = usePrescriptions({
+  const { prescriptions, pagination, cancelPrescription } = usePrescriptions({
     page: rxList.page,
     search: rxList.debouncedSearch,
-    status: tab === 'pending' ? OPEN_STATUSES : undefined,
+    status: tab === 'pending' ? OPEN_PRESCRIPTION_STATUSES : undefined,
   });
   const { stores } = useActiveInventoryStores();
   const pharmacyStore = stores.find((s) => s.department === DepartmentEnum.MAIN_PHARMACY);
@@ -68,6 +96,7 @@ export default function PharmacyPage() {
   );
   const {
     entries: waiting,
+    mutate: refreshWaiting,
     call: callEntry,
     start: startEntry,
     complete: completeEntry,
@@ -87,39 +116,29 @@ export default function PharmacyPage() {
       variant: StatVariantEnum.Amber,
     },
     { label: 'Pending', value: pendingCount, icon: FaPills, variant: StatVariantEnum.Amber },
-    { label: 'Partial', value: partialCount, icon: FaPills, variant: StatVariantEnum.Blue },
+    { label: 'Partly dispensed', value: partialCount, icon: FaPills, variant: StatVariantEnum.Blue },
     { label: 'Dispensed', value: dispensedCount, icon: FaPills, variant: StatVariantEnum.Green },
   ];
 
-  const dispenseAll = async (list: IPrescription[]) => {
-    if (!defaultStoreId) {
-      toast.error('Set up an inventory store before dispensing (Inventory → Stores)');
-      return;
-    }
-    const jobs = list
-      .map((p) => ({
-        id: p.id,
-        items: p.items
-          .filter((i) => i.quantity - i.dispensedQuantity > 0)
-          .map((i) => ({ prescriptionItemId: i.id, quantity: i.quantity - i.dispensedQuantity })),
-      }))
-      .filter((j) => j.items.length > 0);
-    if (jobs.length === 0) return;
-    await toast.promise(
-      (async () => {
-        for (const job of jobs) await dispensePrescription(job.id, { storeId: defaultStoreId, items: job.items });
-      })(),
-      {
-        loading: 'Dispensing…',
-        success: 'Dispensed',
-        error: (e) => extractErrorMessage(e, "Couldn't dispense — retry"),
-      },
-    );
-  };
-
   const cancel = async (p: IPrescription) => {
-    if (!confirm('Cancel this prescription?')) return;
-    await toast.promise(cancelPrescription(p.id, ''), {
+    const ok = await confirm({
+      title: p.patient
+        ? `Cancel ${p.patient.firstName} ${p.patient.lastName}'s prescription?`
+        : 'Cancel this prescription?',
+      message: (
+        <>
+          <p>{p.items.map((i) => i.item?.name ?? i.itemId).join(', ')}</p>
+          {p.items.some((i) => i.dispensedQuantity > 0) && (
+            <p className="mt-2">Medicine already given stays on the bill.</p>
+          )}
+        </>
+      ),
+      confirmLabel: 'Cancel prescription',
+      cancelLabel: 'Keep prescription',
+      danger: true,
+    });
+    if (!ok) return;
+    await toastPromise(cancelPrescription(p.id, ''), {
       loading: 'Cancelling…',
       success: 'Prescription cancelled',
       error: "Couldn't cancel — retry",
@@ -128,19 +147,31 @@ export default function PharmacyPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader description="Prescription queue — dispense from active stores and record cancellations." />
+      <PageHeader
+        description={
+          canDispense
+            ? 'Prescription queue — dispense from active stores.'
+            : 'Prescription queue — see who is waiting and what has been dispensed.'
+        }
+      />
 
-      {!hasStore && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-status-watch/40 bg-status-watch/10 p-3 text-sm text-status-watch">
-          <div>
-            <p className="font-semibold">No active inventory store</p>
-            <p className="text-xs">
-              Dispensing needs a Pharmacy-department store. Add one under Inventory › Stores and mark it active.
-            </p>
+      {canDispense && !hasStore && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-watch/40 bg-watch-soft p-3 text-sm text-watch"
+        >
+          <div className="flex items-start gap-2">
+            <FaExclamationTriangle aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+            <div>
+              <p className="font-semibold">No active inventory store</p>
+              <p className="text-xs">
+                Dispensing needs a Pharmacy-department store. Add one under Inventory › Stores and mark it active.
+              </p>
+            </div>
           </div>
           <Link
             href="/inventory"
-            className="inline-flex items-center gap-1.5 rounded-md bg-status-watch px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
+            className="inline-flex items-center gap-1.5 rounded-md bg-watch px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
           >
             Open Inventory →
           </Link>
@@ -167,12 +198,14 @@ export default function PharmacyPage() {
       {tab === 'waiting' ? (
         <WaitingPharmacyQueue
           entries={waiting}
+          canWorkQueue={canWorkQueue}
+          canDispense={canDispense}
           onCall={async (e) => {
             try {
               await callEntry(e.id);
               toast.success('Patient called');
-            } catch {
-              toast.error("Couldn't call — retry");
+            } catch (err) {
+              toast.error(extractErrorMessage(err, "Couldn't call — retry"));
             }
           }}
           onStart={async (e) => {
@@ -180,21 +213,27 @@ export default function PharmacyPage() {
               if (e.status === QueueEntryStatusEnum.WAITING) await callEntry(e.id);
               await startEntry(e.id);
               toast.success('Service started');
-            } catch {
-              toast.error("Couldn't start — retry");
+            } catch (err) {
+              toast.error(extractErrorMessage(err, "Couldn't start — retry"));
             }
           }}
-          onDispenseAll={dispenseAll}
+          onDispense={setDispensing}
+          onCloseRemaining={setClosing}
           onComplete={async (e) => {
-            await toast.promise(completeEntry(e.id), {
+            await toastPromise(completeEntry(e.id), {
               loading: 'Completing…',
               success: 'Completed',
               error: "Couldn't complete — retry",
             });
           }}
           onSkip={async (e) => {
-            if (!confirm('Skip this patient?')) return;
-            await toast.promise(skipEntry(e.id), {
+            const patient = e.visit?.patient;
+            const ok = await confirm({
+              title: patient ? `Skip ${patient.firstName} ${patient.lastName}?` : 'Skip this patient?',
+              confirmLabel: 'Skip patient',
+            });
+            if (!ok) return;
+            await toastPromise(skipEntry(e.id), {
               loading: 'Skipping…',
               success: 'Skipped',
               error: "Couldn't skip — retry",
@@ -221,12 +260,20 @@ export default function PharmacyPage() {
             <PrescriptionsTable
               rows={prescriptions}
               pagination={<Pagination {...pagination} onPageChange={rxList.setPage} label="Prescription pages" />}
-              onDispense={(p) => dispenseAll([p])}
-              onCancel={cancel}
+              onDispense={canDispense ? (p) => setDispensing([p]) : undefined}
+              onCloseRemaining={canDispense ? (p) => setClosing([p]) : undefined}
+              onCancel={canCancel ? cancel : undefined}
             />
           )}
         </>
       )}
+
+      <DispenseDrawer
+        prescriptions={dispensing}
+        onClose={closeDispenseDrawer}
+        onDispensed={() => void refreshWaiting()}
+      />
+      <CloseRemainingModal prescriptions={closing} onClose={closeReasonModal} onClosed={() => void refreshWaiting()} />
     </div>
   );
 }
@@ -281,43 +328,57 @@ function MedicationsCatalog({ storeId }: { storeId: string }) {
         <EmptyState message="No medications match your search" icon={FaBoxes} />
       ) : (
         <div className="overflow-hidden rounded-lg border border-line bg-surface-raised">
-          <table className="w-full text-left">
-            <thead className="border-b border-line bg-surface text-ink-muted">
-              <tr>
-                <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Medication</th>
-                <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">SKU</th>
-                <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Manufacturer</th>
-                <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Unit</th>
-                <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Unit price</th>
-                <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">In stock</th>
-                <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Reorder at</th>
-                <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((i) => (
-                <tr key={i.id} className="border-b border-line last:border-0">
-                  <td className="px-4 py-3">
+          <DataTable
+            rows={items}
+            rowKey={(i) => i.id}
+            columns={[
+              {
+                key: 'medication',
+                header: 'Medication',
+                cell: (i) => (
+                  <>
                     <div className="text-sm font-medium text-ink">{i.name}</div>
                     {i.description && <div className="text-xs text-ink-muted line-clamp-1">{i.description}</div>}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-xs text-ink-muted">{i.sku}</td>
-                  <td className="px-4 py-3 text-sm text-ink-muted">{i.manufacturer ?? '—'}</td>
-                  <td className="px-4 py-3 text-sm text-ink-muted">{i.unitOfMeasure}</td>
-                  <td className="px-4 py-3 text-sm tabular-nums text-ink">{i.unitPrice.toLocaleString()}</td>
-                  <td className="px-4 py-3 text-sm tabular-nums text-ink">
-                    {formatStockQuantity(onHandByItem.get(i.id) ?? 0, i)}
-                  </td>
-                  <td className="px-4 py-3 text-sm tabular-nums text-ink-muted">{i.minStockLevel}</td>
-                  <td className="px-4 py-3">
-                    <Pill variant={i.isActive ? PillVariantEnum.SUCCESS : PillVariantEnum.DEFAULT}>
-                      {i.isActive ? 'active' : 'inactive'}
-                    </Pill>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </>
+                ),
+              },
+              { key: 'sku', header: 'SKU', className: 'font-mono text-xs text-ink-muted', cell: (i) => i.sku },
+              {
+                key: 'manufacturer',
+                header: 'Manufacturer',
+                className: 'text-ink-muted',
+                cell: (i) => i.manufacturer ?? '—',
+              },
+              { key: 'unit', header: 'Unit', className: 'text-ink-muted', cell: (i) => i.unitOfMeasure },
+              {
+                key: 'price',
+                header: 'Unit price',
+                className: 'tabular-nums text-ink',
+                cell: (i) => formatAmount(i.unitPrice),
+              },
+              {
+                key: 'stock',
+                header: 'In stock',
+                className: 'tabular-nums text-ink',
+                cell: (i) => formatStockQuantity(onHandByItem.get(i.id) ?? 0, i),
+              },
+              {
+                key: 'reorder',
+                header: 'Reorder at',
+                className: 'tabular-nums text-ink-muted',
+                cell: (i) => i.minStockLevel,
+              },
+              {
+                key: 'status',
+                header: 'Status',
+                cell: (i) => (
+                  <Pill variant={i.isActive ? PillVariantEnum.SUCCESS : PillVariantEnum.DEFAULT}>
+                    {i.isActive ? 'active' : 'inactive'}
+                  </Pill>
+                ),
+              },
+            ]}
+          />
           <Pagination {...pagination} onPageChange={setPage} label="Medication pages" />
         </div>
       )}
@@ -325,122 +386,115 @@ function MedicationsCatalog({ storeId }: { storeId: string }) {
   );
 }
 
-function WaitingPharmacyQueue({
-  entries,
-  onCall,
-  onStart,
-  onDispenseAll,
-  onComplete,
-  onSkip,
-}: {
-  entries: IQueueEntryRecord[];
+interface WaitingActionsProps {
+  /** Call, start, complete and skip: the pharmacy queue's own staff only. */
+  canWorkQueue: boolean;
+  canDispense: boolean;
   onCall: (e: IQueueEntryRecord) => void;
   onStart: (e: IQueueEntryRecord) => void;
-  onDispenseAll: (list: IPrescription[]) => void;
+  /** Opens the dispense drawer with the patient's open prescriptions. */
+  onDispense: (list: IPrescription[]) => void;
+  /** Asks why the rest of the patient's open prescriptions won't be given. */
+  onCloseRemaining: (list: IPrescription[]) => void;
   onComplete: (e: IQueueEntryRecord) => void;
   onSkip: (e: IQueueEntryRecord) => void;
-}) {
-  if (entries.length === 0) {
-    return <EmptyState message="Nobody waiting for pharmacy" icon={FaClipboardList} />;
-  }
+}
+
+function WaitingPharmacyQueue({ entries, ...actions }: WaitingActionsProps & { entries: IQueueEntryRecord[] }) {
   return (
-    <div className="overflow-hidden rounded-lg border border-line bg-surface-raised">
-      <table className="w-full text-left">
-        <thead className="border-b border-line bg-surface text-ink-muted">
-          <tr>
-            <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Patient</th>
-            <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Prescriptions</th>
-            <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Sequence</th>
-            <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Status</th>
-            <th className="px-4 py-2.5 text-right text-xs font-medium uppercase tracking-wide">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {entries.map((e) => (
-            <WaitingPharmacyRow
-              key={e.id}
-              entry={e}
-              onCall={onCall}
-              onStart={onStart}
-              onDispenseAll={onDispenseAll}
-              onComplete={onComplete}
-              onSkip={onSkip}
-            />
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      className="rounded-lg border border-line bg-surface-raised"
+      rows={entries}
+      rowKey={(e) => e.id}
+      empty={<EmptyState message="Nobody waiting for pharmacy" icon={FaClipboardList} />}
+      columns={[
+        {
+          key: 'patient',
+          header: 'Patient',
+          cell: (e) => {
+            const patient = e.visit?.patient;
+            return (
+              <>
+                <div className="text-sm font-medium text-ink">
+                  {patient ? `${patient.firstName} ${patient.lastName}` : '—'}
+                </div>
+                <div className="text-xs text-ink-muted">{patient?.mrn}</div>
+                <PriorityBadge visit={e.visit} />
+              </>
+            );
+          },
+        },
+        {
+          key: 'prescriptions',
+          header: 'Prescriptions',
+          className: 'text-ink',
+          cell: (e) => <OpenPrescriptionItems entry={e} />,
+        },
+        {
+          key: 'sequence',
+          header: 'Sequence',
+          className: 'tabular-nums text-ink',
+          cell: (e) => `#${e.sequenceNumber}`,
+        },
+        {
+          key: 'status',
+          header: 'Status',
+          cell: (e) => (
+            <Pill variant={e.status === QueueEntryStatusEnum.WAITING ? PillVariantEnum.WARNING : PillVariantEnum.INFO}>
+              {e.status.replaceAll('_', ' ')}
+            </Pill>
+          ),
+        },
+        (actions.canWorkQueue || actions.canDispense) && {
+          key: 'actions',
+          header: 'Actions',
+          align: 'right',
+          cell: (e) => <WaitingActions entry={e} {...actions} />,
+        },
+      ]}
+    />
   );
 }
 
 // Each waiting patient's open prescriptions (a handful), instead of loading every prescription to match them up.
-function WaitingPharmacyRow({
+// Both cells that need them use this hook; SWR shares the one request.
+function useWaitingPrescriptions(entry: IQueueEntryRecord) {
+  return useOpenPrescriptions(entry.visit?.patientId ?? entry.visit?.patient?.id).prescriptions;
+}
+
+function OpenPrescriptionItems({ entry }: { entry: IQueueEntryRecord }) {
+  const rx = useWaitingPrescriptions(entry);
+  return rx.length === 0 ? '—' : <PrescriptionItems items={rx.flatMap((p) => p.items)} />;
+}
+
+function WaitingActions({
   entry: e,
+  canWorkQueue,
+  canDispense,
   onCall,
   onStart,
-  onDispenseAll,
+  onDispense,
+  onCloseRemaining,
   onComplete,
   onSkip,
-}: {
-  entry: IQueueEntryRecord;
-  onCall: (e: IQueueEntryRecord) => void;
-  onStart: (e: IQueueEntryRecord) => void;
-  onDispenseAll: (list: IPrescription[]) => void;
-  onComplete: (e: IQueueEntryRecord) => void;
-  onSkip: (e: IQueueEntryRecord) => void;
-}) {
-  const patient = e.visit?.patient;
-  const patientId = e.visit?.patientId ?? e.visit?.patient?.id;
-  // Without a patient id the filter would match everyone, so skip the request.
-  const { prescriptions: rx } = usePrescriptions(
-    { patientId, status: OPEN_STATUSES, limit: 20 },
-    { enabled: Boolean(patientId) },
-  );
+}: WaitingActionsProps & { entry: IQueueEntryRecord }) {
+  const rx = useWaitingPrescriptions(e).filter(hasStillDue);
   return (
-    <tr className="border-b border-line last:border-0">
-      <td className="px-4 py-3">
-        <div className="text-sm font-medium text-ink">{patient ? `${patient.firstName} ${patient.lastName}` : '—'}</div>
-        <div className="text-xs text-ink-muted">{patient?.mrn}</div>
-        <PriorityBadge visit={e.visit} />
-      </td>
-      <td className="px-4 py-3 text-sm text-ink">
-        {rx.length === 0 ? '—' : rx.flatMap((p) => p.items.map((i) => i.item?.name ?? i.itemId)).join(', ')}
-      </td>
-      <td className="px-4 py-3 text-sm tabular-nums text-ink">#{e.sequenceNumber}</td>
-      <td className="px-4 py-3">
-        <Pill variant={e.status === QueueEntryStatusEnum.WAITING ? PillVariantEnum.WARNING : PillVariantEnum.INFO}>
-          {e.status.replaceAll('_', ' ')}
-        </Pill>
-      </td>
-      <td className="px-4 py-3 text-right">
-        <div className="flex justify-end gap-3">
-          {e.status === QueueEntryStatusEnum.WAITING && (
-            <button
-              type="button"
-              onClick={() => onCall(e)}
-              className="text-xs font-medium text-primary hover:text-primary-hover"
-            >
-              Call
-            </button>
-          )}
-          {e.status !== QueueEntryStatusEnum.IN_SERVICE && (
-            <button
-              type="button"
-              onClick={() => onStart(e)}
-              className="text-xs font-medium text-primary hover:text-primary-hover"
-            >
-              Start
-            </button>
-          )}
-          {rx.length > 0 && (
-            <button
-              type="button"
-              onClick={() => onDispenseAll(rx)}
-              className="text-xs font-medium text-primary hover:text-primary-hover"
-            >
-              Dispense
-            </button>
-          )}
+    <div className="flex justify-end gap-3">
+      {canWorkQueue && e.status === QueueEntryStatusEnum.WAITING && (
+        <RowAction onClick={() => onCall(e)}>Call</RowAction>
+      )}
+      {canWorkQueue && e.status !== QueueEntryStatusEnum.IN_SERVICE && (
+        <RowAction onClick={() => onStart(e)}>Start</RowAction>
+      )}
+      {canDispense && rx.length > 0 && (
+        <>
+          <RowAction onClick={() => onDispense(rx)}>{dispenseActionLabel(rx)}</RowAction>
+          <RowAction onClick={() => onCloseRemaining(rx)}>Won&apos;t be given</RowAction>
+        </>
+      )}
+      {canWorkQueue && (
+        <>
           <button
             type="button"
             onClick={() => onComplete(e)}
@@ -451,9 +505,9 @@ function WaitingPharmacyRow({
           <button type="button" onClick={() => onSkip(e)} className="text-xs font-medium text-ink-muted hover:text-ink">
             Skip
           </button>
-        </div>
-      </td>
-    </tr>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -461,80 +515,83 @@ function PrescriptionsTable({
   rows,
   pagination,
   onDispense,
+  onCloseRemaining,
   onCancel,
 }: {
   rows: IPrescription[];
   pagination: ReactNode;
-  onDispense: (p: IPrescription) => void;
-  onCancel: (p: IPrescription) => void;
+  /** Omitted for roles the API does not allow to dispense. */
+  onDispense?: (p: IPrescription) => void;
+  /** Omitted for roles the API does not allow to close what won't be given. */
+  onCloseRemaining?: (p: IPrescription) => void;
+  /** Omitted for roles the API does not allow to cancel. */
+  onCancel?: (p: IPrescription) => void;
 }) {
   return (
     <div className="overflow-hidden rounded-lg border border-line bg-surface-raised">
-      <table className="w-full text-left">
-        <thead className="border-b border-line bg-surface text-ink-muted">
-          <tr>
-            <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Patient</th>
-            <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Items</th>
-            <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Progress</th>
-            <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Status</th>
-            <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Created</th>
-            <th className="px-4 py-2.5 text-right text-xs font-medium uppercase tracking-wide">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((p) => {
-            const totalQty = p.items.reduce((s, i) => s + i.quantity, 0);
-            const dispensedQty = p.items.reduce((s, i) => s + i.dispensedQuantity, 0);
-            const complete =
-              p.status === PrescriptionStatusEnum.DISPENSED || p.status === PrescriptionStatusEnum.CANCELLED;
-            return (
-              <tr key={p.id} className="border-b border-line last:border-0">
-                <td className="px-4 py-3">
-                  <div className="text-sm font-medium text-ink">
-                    {p.patient ? `${p.patient.firstName} ${p.patient.lastName}` : '—'}
-                  </div>
-                  <div className="text-xs text-ink-muted">{p.patient?.mrn}</div>
-                </td>
-                <td className="px-4 py-3 text-sm text-ink">
-                  {p.items.map((i) => i.item?.name ?? i.itemId).join(', ')}
-                </td>
-                <td className="px-4 py-3 text-sm tabular-nums text-ink-muted">
-                  {dispensedQty}/{totalQty}
-                </td>
-                <td className="px-4 py-3">
-                  <Pill variant={statusVariant[p.status] ?? PillVariantEnum.DEFAULT}>
-                    {p.status.replaceAll('_', ' ')}
-                  </Pill>
-                </td>
-                <td className="px-4 py-3 text-xs text-ink-muted tabular-nums">
-                  {new Date(p.createdAt).toLocaleDateString()}
-                </td>
-                <td className="px-4 py-3 text-right">
-                  <div className="flex justify-end gap-3">
-                    <DocumentButton endpoint={DocumentEndpointEnum.PRESCRIPTION} id={p.id}>
-                      Print
-                    </DocumentButton>
-                    {!complete && (
-                      <>
-                        <Button type="button" variant={ButtonVariantEnum.PRIMARY} onClick={() => onDispense(p)}>
-                          Dispense
-                        </Button>
-                        <button
-                          type="button"
-                          onClick={() => onCancel(p)}
-                          className="text-xs font-medium text-critical hover:opacity-80"
-                        >
-                          Cancel
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <DataTable
+        rows={rows}
+        rowKey={(p) => p.id}
+        columns={[
+          {
+            key: 'patient',
+            header: 'Patient',
+            cell: (p) => (
+              <>
+                <div className="text-sm font-medium text-ink">
+                  {p.patient ? `${p.patient.firstName} ${p.patient.lastName}` : '—'}
+                </div>
+                <div className="text-xs text-ink-muted">{p.patient?.mrn}</div>
+              </>
+            ),
+          },
+          {
+            key: 'medicines',
+            header: 'Medicines',
+            cell: (p) => <PrescriptionItems items={p.items} />,
+          },
+          {
+            key: 'status',
+            header: 'Status',
+            cell: (p) => <PrescriptionStatusPill status={p.status} />,
+          },
+          {
+            key: 'created',
+            header: 'Created',
+            className: 'text-xs text-ink-muted tabular-nums',
+            cell: (p) => formatDay(p.createdAt),
+          },
+          {
+            key: 'actions',
+            header: 'Actions',
+            align: 'right',
+            cell: (p) => {
+              const open = isOpenPrescription(p.status);
+              const due = open && hasStillDue(p);
+              return (
+                <div className="flex items-center justify-end gap-3">
+                  <DocumentButton endpoint={DocumentEndpointEnum.PRESCRIPTION} id={p.id}>
+                    Print
+                  </DocumentButton>
+                  {due && onDispense && (
+                    <Button type="button" variant={ButtonVariantEnum.PRIMARY} onClick={() => onDispense(p)}>
+                      {dispenseActionLabel([p])}
+                    </Button>
+                  )}
+                  {due && onCloseRemaining && (
+                    <RowAction onClick={() => onCloseRemaining(p)}>Won&apos;t be given</RowAction>
+                  )}
+                  {open && onCancel && (
+                    <RowAction danger onClick={() => onCancel(p)}>
+                      Cancel
+                    </RowAction>
+                  )}
+                </div>
+              );
+            },
+          },
+        ]}
+      />
       {pagination}
     </div>
   );

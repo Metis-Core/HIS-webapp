@@ -1,15 +1,17 @@
 'use client';
 
 import useSWR, { useSWRConfig } from 'swr';
+import { keyStartsWith, useCrudList } from './use-crud-list';
 import { DepartmentEnum, VisitEndpointEnum } from '@/enum';
 import visitsService from '@/helpers/visits.service';
 import type {
-  ICreateVisitDto,
+  IActiveVisit,
   IPagination,
   IQueueEntryRecord,
   IUpdateVisitDto,
   IVisitFilters,
   IVisitRecord,
+  IVisitTimeline,
 } from '@/interfaces';
 import { pageInfo } from '@/helpers/pagination';
 
@@ -24,36 +26,20 @@ export function useRefreshQueues() {
   return () => mutate((key) => typeof key === 'string' && QUEUE_PREFIXES.some((prefix) => key.startsWith(prefix)));
 }
 
+/** Visit history, newest first; filter by patient, status or visit type. */
 export function useVisits(filters: IVisitFilters = {}) {
-  const { mutate } = useSWRConfig();
-  const url = visitsService.buildListUrl(filters);
-
-  const { data, error, isLoading } = useSWR<IPagination<IVisitRecord>>(url, { keepPreviousData: true });
-
-  const invalidate = () => mutate(isVisitKey);
-
-  const createVisit = async (dto: ICreateVisitDto) => {
-    const visit = await visitsService.create(dto);
-    await invalidate();
-    return visit;
-  };
-
-  const updateVisit = async (id: string, dto: IUpdateVisitDto) => {
-    const visit = await visitsService.replace(id, dto);
-    await invalidate();
-    return visit;
-  };
-
+  const list = useCrudList(visitsService, filters, { invalidates: keyStartsWith(VisitEndpointEnum.BASE) });
   return {
-    visits: data?.items ?? [],
-    total: data?.total ?? 0,
-    pagination: pageInfo(data, filters.limit),
-    page: data?.page ?? 1,
-    limit: data?.limit ?? 20,
-    isLoading,
-    error,
-    createVisit,
-    updateVisit,
+    visits: list.items,
+    total: list.total,
+    pagination: list.pagination,
+    page: list.pagination.page,
+    limit: list.pagination.limit,
+    isLoading: list.isLoading,
+    isValidating: list.isValidating,
+    error: list.error,
+    createVisit: list.create,
+    updateVisit: (id: string, dto: IUpdateVisitDto) => list.thenInvalidate(visitsService.replace(id, dto)),
   };
 }
 
@@ -61,6 +47,20 @@ export function useVisit(id: string | null | undefined) {
   const key = id ? `${VisitEndpointEnum.BASE}/${id}` : null;
   const { data, error, isLoading, mutate } = useSWR<IVisitRecord>(key);
   return { visit: data, isLoading, error, mutate };
+}
+
+/** The patient's open visit: `undefined` while loading, `null` when they have none. */
+export function useActiveVisit(patientId: string | null | undefined) {
+  const key = patientId ? visitsService.buildActiveVisitUrl(patientId) : null;
+  const { data, error, isLoading, mutate } = useSWR<IActiveVisit | null>(key);
+  return { visit: data, isLoading, error, mutate };
+}
+
+/** Each stage of one visit with when the patient was ready, how long they waited, and who saw them. */
+export function useVisitTimeline(visitId: string | null | undefined) {
+  const key = visitId ? `${VisitEndpointEnum.BASE}/${visitId}/timeline` : null;
+  const { data, error, isLoading, mutate } = useSWR<IVisitTimeline>(key);
+  return { timeline: data, isLoading, error, mutate };
 }
 
 export function useVisitQueues(filters: IVisitFilters = {}) {

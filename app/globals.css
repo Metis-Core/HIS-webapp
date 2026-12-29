@@ -77,16 +77,3 @@ button {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
-
-.patient-activity-timeline .vertical-timeline::before {
-  background: var(--line);
-}
-
-.patient-activity-timeline .vertical-timeline-element-content {
-  border-radius: 0.75rem;
-}
-
-.patient-activity-timeline .vertical-timeline-element-date {
-  color: var(--brand);
-  font-weight: 600;
-}

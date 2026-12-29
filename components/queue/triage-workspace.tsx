@@ -6,6 +6,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { toast } from 'sonner';
 import { Button, EmptyState, Pagination, Pill, Stats, Tabs, WalkInCheckIn } from '@/components';
 import TriageDrawer from '@/components/drawers/triage.drawer';
+import DataTable, { RowAction } from '@/components/tables/data-table';
 import {
   ButtonVariantEnum,
   DepartmentEnum,
@@ -19,12 +20,17 @@ import {
 import { useDepartmentQueue, useListTotal, useTriage, useUrlPage } from '@/hooks';
 import triageService from '@/helpers/triage.service';
 import { extractErrorMessage } from '@/helpers/errors';
+import { toastPromise } from '@/helpers/toast';
 import type { ICreateTriageDto, IQueueEntryRecord, ITriage, IUpdateTriageDto } from '@/interfaces';
-import { roleInGroup } from '@/helpers/role-groups';
+import { canActOnStage, roleInGroup } from '@/helpers/role-groups';
 import { useAuth } from '@/providers';
+import { useConfirm } from '@/providers/confirm.provider';
 import PriorityBadge from '@/components/queue/priority-badge';
 
 type TabId = 'waiting' | 'all';
+
+const patientName = (entry: IQueueEntryRecord) =>
+  entry.visit?.patient ? `${entry.visit.patient.firstName} ${entry.visit.patient.lastName}` : null;
 
 const acuityVariant: Record<TriageAcuityEnum, PillVariantEnum> = {
   [TriageAcuityEnum.LEVEL_1]: PillVariantEnum.DANGER,
@@ -54,7 +60,11 @@ const queueStatusVariant: Record<QueueEntryStatusEnum, PillVariantEnum> = {
 
 export default function TriageWorkspace() {
   const { effectiveRole } = useAuth();
+  const confirm = useConfirm();
   const canCheckIn = roleInGroup(effectiveRole, 'CHECK_IN_STAFF');
+  // Mirrors the API: clinical staff call and start triage; only reception and administrators remove a patient.
+  const canStartTriage = canActOnStage(effectiveRole, DepartmentEnum.TRIAGE);
+  const canRemove = roleInGroup(effectiveRole, 'RECEPTION');
   const [tab, setTab] = useState<TabId>('waiting');
   const [drawerMode, setDrawerMode] = useState<ModalDrawerModeEnum | null>(null);
   const [selected, setSelected] = useState<ITriage | null>(null);
@@ -108,14 +118,20 @@ export default function TriageWorkspace() {
 
   const startFromQueue = async (entry: IQueueEntryRecord) => {
     if (entry.status === QueueEntryStatusEnum.WAITING) {
-      await toast.promise(call(entry.id), {
+      const called = await toastPromise(call(entry.id), {
         loading: 'Calling patient…',
         success: 'Patient called',
         error: "Couldn't call — retry",
       });
+      if (!called.ok) return;
     }
     if (entry.status !== QueueEntryStatusEnum.IN_SERVICE) {
-      await start(entry.id);
+      try {
+        await start(entry.id);
+      } catch (err) {
+        toast.error(extractErrorMessage(err, "Couldn't start triage — retry"));
+        return;
+      }
     }
     setSelected(null);
     setPrefillFromQueue(entry);
@@ -123,8 +139,13 @@ export default function TriageWorkspace() {
   };
 
   const removeEntry = async (entry: IQueueEntryRecord) => {
-    if (!confirm('Remove this patient from the triage queue?')) return;
-    await toast.promise(remove(entry.id), {
+    const confirmed = await confirm({
+      title: `Remove ${patientName(entry) ?? 'this patient'} from the triage queue?`,
+      confirmLabel: 'Remove from queue',
+      danger: true,
+    });
+    if (!confirmed) return;
+    await toastPromise(remove(entry.id), {
       loading: 'Removing…',
       success: 'Removed from queue',
       error: "Couldn't remove — retry",
@@ -132,19 +153,18 @@ export default function TriageWorkspace() {
   };
 
   const save = async (payload: ICreateTriageDto | IUpdateTriageDto, id?: string) => {
-    if (id) {
-      await toast.promise(updateTriage(id, payload), {
-        loading: 'Saving triage…',
-        success: 'Triage updated',
-        error: (err) => extractErrorMessage(err, "Couldn't save — retry"),
-      });
-    } else {
-      await toast.promise(createTriage(payload as ICreateTriageDto), {
-        loading: 'Recording triage…',
-        success: 'Triage recorded — queue advanced',
-        error: (err) => extractErrorMessage(err, "Couldn't record — retry"),
-      });
-    }
+    const outcome = id
+      ? await toastPromise(updateTriage(id, payload), {
+          loading: 'Saving triage…',
+          success: 'Triage updated',
+          error: "Couldn't save — retry",
+        })
+      : await toastPromise(createTriage(payload as ICreateTriageDto), {
+          loading: 'Recording triage…',
+          success: 'Triage recorded — queue advanced',
+          error: "Couldn't record — retry",
+        });
+    return outcome.ok;
   };
 
   return (
@@ -174,66 +194,69 @@ export default function TriageWorkspace() {
             </div>
           )}
           <div className={canCheckIn ? 'lg:col-span-2' : 'lg:col-span-3'}>
-            {entries.length === 0 ? (
-              <EmptyState message="Nobody waiting for triage. Check in a walk-in to start." icon={FaStethoscope} />
-            ) : (
-              <div className="overflow-hidden rounded-lg border border-line bg-surface-raised">
-                <table className="w-full text-left">
-                  <thead className="border-b border-line bg-surface text-ink-muted">
-                    <tr>
-                      <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">#</th>
-                      <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Patient</th>
-                      <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Status</th>
-                      <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Waiting</th>
-                      <th className="px-4 py-2.5 text-right text-xs font-medium uppercase tracking-wide">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {entries.map((entry) => (
-                      <tr key={entry.id} className="border-b border-line last:border-0">
-                        <td className="px-4 py-3 text-xs tabular-nums text-ink-muted">{entry.sequenceNumber}</td>
-                        <td className="px-4 py-3">
-                          <div className="text-sm font-medium text-ink">
-                            {entry.visit?.patient
-                              ? `${entry.visit.patient.firstName} ${entry.visit.patient.lastName}`
-                              : entry.visitId}
-                          </div>
-                          <div className="text-xs text-ink-muted">{entry.visit?.patient?.mrn}</div>
-                          <PriorityBadge visit={entry.visit} />
-                        </td>
-                        <td className="px-4 py-3">
-                          <Pill variant={queueStatusVariant[entry.status] ?? PillVariantEnum.DEFAULT}>
-                            {entry.status.replaceAll('_', ' ')}
-                          </Pill>
-                        </td>
-                        <td className="px-4 py-3 text-xs text-ink-muted tabular-nums">
-                          {formatDistanceToNow(new Date(entry.createdAt), { addSuffix: true })}
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <div className="flex justify-end gap-3">
-                            <button
-                              type="button"
-                              onClick={() => startFromQueue(entry)}
-                              className="text-xs font-medium text-primary hover:text-primary-hover"
-                            >
-                              Start triage
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => removeEntry(entry)}
-                              aria-label="Remove from queue"
-                              className="text-xs font-medium text-critical hover:opacity-80"
-                            >
-                              <FaTrash />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            <DataTable
+              caption="Waiting for triage"
+              className="rounded-lg border border-line bg-surface-raised"
+              rows={entries}
+              rowKey={(entry) => entry.id}
+              empty={
+                <EmptyState message="Nobody waiting for triage. Check in a walk-in to start." icon={FaStethoscope} />
+              }
+              columns={[
+                {
+                  key: 'sequence',
+                  header: '#',
+                  className: 'text-xs tabular-nums text-ink-muted',
+                  cell: (entry) => entry.sequenceNumber,
+                },
+                {
+                  key: 'patient',
+                  header: 'Patient',
+                  cell: (entry) => (
+                    <>
+                      <div className="text-sm font-medium text-ink">{patientName(entry) ?? entry.visitId}</div>
+                      <div className="text-xs text-ink-muted">{entry.visit?.patient?.mrn}</div>
+                      <PriorityBadge visit={entry.visit} />
+                    </>
+                  ),
+                },
+                {
+                  key: 'status',
+                  header: 'Status',
+                  cell: (entry) => (
+                    <Pill variant={queueStatusVariant[entry.status] ?? PillVariantEnum.DEFAULT}>
+                      {entry.status.replaceAll('_', ' ')}
+                    </Pill>
+                  ),
+                },
+                {
+                  key: 'waiting',
+                  header: 'Waiting',
+                  className: 'text-xs tabular-nums text-ink-muted',
+                  cell: (entry) => formatDistanceToNow(new Date(entry.createdAt), { addSuffix: true }),
+                },
+                (canStartTriage || canRemove) && {
+                  key: 'actions',
+                  header: 'Actions',
+                  align: 'right',
+                  cell: (entry) => (
+                    <div className="flex justify-end gap-3">
+                      {canStartTriage && <RowAction onClick={() => startFromQueue(entry)}>Start triage</RowAction>}
+                      {canRemove && (
+                        <RowAction
+                          danger
+                          onClick={() => removeEntry(entry)}
+                          aria-label="Remove from queue"
+                          title="Remove from queue"
+                        >
+                          <FaTrash />
+                        </RowAction>
+                      )}
+                    </div>
+                  ),
+                },
+              ]}
+            />
           </div>
         </div>
       ) : triages.length === 0 ? (
@@ -245,58 +268,63 @@ export default function TriageWorkspace() {
         />
       ) : (
         <div className="overflow-hidden rounded-lg border border-line bg-surface-raised">
-          <table className="w-full text-left">
-            <thead className="border-b border-line bg-surface text-ink-muted">
-              <tr>
-                <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Patient</th>
-                <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Chief complaint</th>
-                <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Acuity</th>
-                <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Vitals</th>
-                <th className="px-4 py-2.5 text-xs font-medium uppercase tracking-wide">Status</th>
-                <th className="px-4 py-2.5 text-right text-xs font-medium uppercase tracking-wide">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {triages.map((t) => (
-                <tr key={t.id} className="border-b border-line last:border-0">
-                  <td className="px-4 py-3">
+          <DataTable
+            caption="Triage records"
+            rows={triages}
+            rowKey={(t) => t.id}
+            columns={[
+              {
+                key: 'patient',
+                header: 'Patient',
+                cell: (t) => (
+                  <>
                     <div className="text-sm font-medium text-ink">
                       {t.patient ? `${t.patient.firstName} ${t.patient.lastName}` : '—'}
                     </div>
                     <div className="text-xs text-ink-muted">{t.patient?.mrn}</div>
-                  </td>
-                  <td className="px-4 py-3 text-sm text-ink">{t.chiefComplaint}</td>
-                  <td className="px-4 py-3">
-                    <Pill variant={acuityVariant[t.acuity] ?? PillVariantEnum.DEFAULT}>
-                      {t.acuity.replace('_', ' ')}
-                    </Pill>
-                  </td>
-                  <td className="px-4 py-3 font-mono text-xs text-ink-muted">
+                  </>
+                ),
+              },
+              { key: 'complaint', header: 'Chief complaint', className: 'text-ink', cell: (t) => t.chiefComplaint },
+              {
+                key: 'acuity',
+                header: 'Acuity',
+                cell: (t) => (
+                  <Pill variant={acuityVariant[t.acuity] ?? PillVariantEnum.DEFAULT}>{t.acuity.replace('_', ' ')}</Pill>
+                ),
+              },
+              {
+                key: 'vitals',
+                header: 'Vitals',
+                className: 'font-mono text-xs text-ink-muted',
+                cell: (t) => (
+                  <>
                     {t.temperatureC ? `${t.temperatureC}°C · ` : ''}
                     {t.heartRate ? `HR ${t.heartRate} · ` : ''}
                     {t.bloodPressureSystolic && t.bloodPressureDiastolic
                       ? `${t.bloodPressureSystolic}/${t.bloodPressureDiastolic} · `
                       : ''}
                     {t.oxygenSaturation ? `SpO₂ ${t.oxygenSaturation}%` : ''}
-                  </td>
-                  <td className="px-4 py-3">
-                    <Pill variant={statusVariant[t.status] ?? PillVariantEnum.DEFAULT}>
-                      {t.status.replaceAll('_', ' ')}
-                    </Pill>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => openEdit(t)}
-                      className="text-xs font-medium text-primary hover:text-primary-hover"
-                    >
-                      Edit
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </>
+                ),
+              },
+              {
+                key: 'status',
+                header: 'Status',
+                cell: (t) => (
+                  <Pill variant={statusVariant[t.status] ?? PillVariantEnum.DEFAULT}>
+                    {t.status.replaceAll('_', ' ')}
+                  </Pill>
+                ),
+              },
+              {
+                key: 'actions',
+                header: 'Actions',
+                align: 'right',
+                cell: (t) => <RowAction onClick={() => openEdit(t)}>Edit</RowAction>,
+              },
+            ]}
+          />
           <Pagination {...pagination} onPageChange={setPage} label="Triage record pages" />
         </div>
       )}

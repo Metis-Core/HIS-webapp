@@ -6,6 +6,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { FaBell, FaClipboardList, FaStethoscope, FaUserInjured } from 'react-icons/fa';
 import { Button, EmptyState, Pill, Stats } from '@/components';
 import PriorityBadge from '@/components/queue/priority-badge';
+import DataTable from '@/components/tables/data-table';
 import { ButtonVariantEnum, PillVariantEnum, StatVariantEnum } from '@/enum';
 import { QueueEntryStatusEnum } from '@/enum/queue.enum';
 import { PatientTypeEnum } from '@/enum/patient.enum';
@@ -84,53 +85,51 @@ export default function OverviewDashboard({ primaryAction }: Props) {
         </div>
       </div>
 
-      <div>
-        <div className="overflow-hidden rounded-xl border border-line bg-surface-raised">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left">
-              <thead className="border-b border-line bg-surface text-primary">
-                <tr>
-                  <th className="px-6 py-3 text-md font-bold">Patient</th>
-                  <th className="px-6 py-3 text-md font-bold">Stage</th>
-                  <th className="px-6 py-3 text-md font-bold">Status</th>
-                  <th className="px-6 py-3 text-md font-bold">Waiting</th>
-                </tr>
-              </thead>
-              <tbody>
-                {activeQueue.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="p-0">
-                      <div className="flex h-64 w-full items-center justify-center">
-                        <EmptyState message="No patients in queue" icon={FaClipboardList} />
-                      </div>
-                    </td>
-                  </tr>
-                ) : (
-                  activeQueue.map(({ visit, entry }) => {
-                    const status = entryStatusMap[entry!.status];
-                    const stage = departmentStageMap[entry!.department];
-                    return (
-                      <tr
-                        key={entry!.id}
-                        className="border-b border-line last:border-0 transition hover:bg-primary-soft/30"
-                      >
-                        <td className="px-6 py-4 font-medium text-zinc-900">
-                          {visit.patient ? patientFullName(visit.patient) : visit.patientId}
-                          <PriorityBadge visit={visit} />
-                        </td>
-                        <td className="px-6 py-4 capitalize text-zinc-600">{stage.replace('-', ' ')}</td>
-                        <td className="px-6 py-4">
-                          <Pill variant={statusVariants[status]}>{status.replace('-', ' ')}</Pill>
-                        </td>
-                        <td className="px-6 py-4 text-zinc-500">{formatDistanceToNow(stageReadyAt(visit))}</td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+      <div className="overflow-hidden rounded-xl border border-line bg-surface-raised">
+        <DataTable
+          caption="Patient flow"
+          rows={activeQueue}
+          rowKey={({ entry }) => entry!.id}
+          rowClassName={() => 'transition hover:bg-primary-soft/30'}
+          empty={
+            <div className="flex h-64 w-full items-center justify-center">
+              <EmptyState message="No patients in queue" icon={FaClipboardList} />
+            </div>
+          }
+          columns={[
+            {
+              key: 'patient',
+              header: 'Patient',
+              className: 'font-medium text-zinc-900',
+              cell: ({ visit }) => (
+                <>
+                  {visit.patient ? patientFullName(visit.patient) : visit.patientId}
+                  <PriorityBadge visit={visit} />
+                </>
+              ),
+            },
+            {
+              key: 'stage',
+              header: 'Stage',
+              className: 'capitalize text-zinc-600',
+              cell: ({ entry }) => departmentStageMap[entry!.department].replace('-', ' '),
+            },
+            {
+              key: 'status',
+              header: 'Status',
+              cell: ({ entry }) => {
+                const status = entryStatusMap[entry!.status];
+                return <Pill variant={statusVariants[status]}>{status.replace('-', ' ')}</Pill>;
+              },
+            },
+            {
+              key: 'waiting',
+              header: 'Waiting',
+              className: 'text-zinc-500',
+              cell: ({ visit }) => formatDistanceToNow(stageReadyAt(visit)),
+            },
+          ]}
+        />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">

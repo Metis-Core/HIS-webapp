@@ -17,6 +17,11 @@ const itemVariant: Record<PrescriptionItemStatusEnum, PillVariantEnum> = {
   [PrescriptionItemStatusEnum.PARTIAL]: PillVariantEnum.INFO,
   [PrescriptionItemStatusEnum.DISPENSED]: PillVariantEnum.SUCCESS,
   [PrescriptionItemStatusEnum.CANCELLED]: PillVariantEnum.DEFAULT,
+  [PrescriptionItemStatusEnum.NOT_GIVEN]: PillVariantEnum.WARNING,
+};
+
+const itemLabel: Partial<Record<PrescriptionItemStatusEnum, string>> = {
+  [PrescriptionItemStatusEnum.NOT_GIVEN]: 'Not given',
 };
 
 export default function ConsultationPrescriptionsList({ consultationId }: { consultationId: string }) {
@@ -52,7 +57,9 @@ export default function ConsultationPrescriptionsList({ consultationId }: { cons
                   <span className="text-xs tabular-nums text-ink-muted">
                     {i.dispensedQuantity}/{i.quantity} dispensed
                   </span>
-                  <Pill variant={itemVariant[i.status] ?? PillVariantEnum.DEFAULT}>{i.status}</Pill>
+                  <Pill variant={itemVariant[i.status] ?? PillVariantEnum.DEFAULT}>
+                    {itemLabel[i.status] ?? i.status}
+                  </Pill>
                 </div>
               </li>
             ))}

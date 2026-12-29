@@ -3,15 +3,16 @@
 import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { format } from 'date-fns';
-import { toast } from 'sonner';
 import { FaEdit, FaShieldAlt } from 'react-icons/fa';
 import { Button, PatientDrawer } from '@/components';
 import { ButtonVariantEnum, ModalDrawerModeEnum } from '@/enum';
 import { api } from '@/helpers/axios';
-import { extractErrorMessage } from '@/helpers/errors';
 import { toPatientPayload } from '@/helpers/patients.service';
+import { roleInGroup } from '@/helpers/role-groups';
+import { toastPromise } from '@/helpers/toast';
 import { usePatient } from '@/hooks';
 import type { PatientFormValues } from '@/interfaces';
+import { useAuth } from '@/providers';
 
 function DetailSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -34,6 +35,8 @@ function DetailField({ label, value }: { label: string; value?: string | null })
 export default function PatientOverviewPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const { effectiveRole } = useAuth();
+  const canEdit = roleInGroup(effectiveRole, 'FRONT_DESK_CLINICAL');
   const { patient, mutate } = usePatient(params.id);
   const [drawerMode, setDrawerMode] = useState<ModalDrawerModeEnum | null>(null);
 
@@ -49,26 +52,30 @@ export default function PatientOverviewPage() {
   }
 
   const handleSave = async (values: PatientFormValues) => {
-    await toast.promise(api.patch(`/patients/${patient.id}`, toPatientPayload(values)), {
+    const result = await toastPromise(api.patch(`/patients/${patient.id}`, toPatientPayload(values)), {
       loading: 'Saving patient…',
       success: 'Patient updated',
-      error: (err) => extractErrorMessage(err, "Couldn't save — retry"),
+      error: "Couldn't save — retry",
     });
+    if (!result.ok) return false;
     await mutate();
     setDrawerMode(null);
+    return true;
   };
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-end">
-        <Button
-          type="button"
-          variant={ButtonVariantEnum.SECONDARY}
-          onClick={() => setDrawerMode(ModalDrawerModeEnum.EDIT)}
-        >
-          <FaEdit /> Edit patient
-        </Button>
-      </div>
+      {canEdit && (
+        <div className="flex items-center justify-end">
+          <Button
+            type="button"
+            variant={ButtonVariantEnum.SECONDARY}
+            onClick={() => setDrawerMode(ModalDrawerModeEnum.EDIT)}
+          >
+            <FaEdit /> Edit patient
+          </Button>
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <DetailSection title="Personal details">

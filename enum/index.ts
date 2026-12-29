@@ -68,6 +68,7 @@ export {
   DocumentEndpointEnum,
 } from './endpoints.enum';
 export { SortOrderEnum } from './common.enum';
+export { PriceListKindEnum } from './price-list.enum';
 export { MessageEndpointEnum, MessageTeamEnum, MESSAGE_TEAM_LABEL, isMessageTeam } from './message.enum';
 export { ClinicRecordKindEnum, ClinicEndpointEnum } from './clinic.enum';
 export { AdmissionEndpointEnum } from './admission.enum';

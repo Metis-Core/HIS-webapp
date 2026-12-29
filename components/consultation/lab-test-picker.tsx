@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { Input } from '@/components';
+import { formatUGX } from '@/helpers/format';
 import { PICKER_DEBOUNCE_MS, PICKER_PAGE_SIZE } from '@/helpers/pagination';
 import { labTestsService } from '@/helpers/lab.service';
 import { useDebouncedValue, useLabTests, useListTotal } from '@/hooks';
@@ -64,7 +65,7 @@ export default function LabTestPicker({ selected, onChange }: LabTestPickerProps
                       : 'bg-surface text-ink-muted ring-line hover:bg-surface-raised'
                   }`}
                 >
-                  {t.code} — {t.name} · UGX {t.price.toLocaleString()}
+                  {t.code} — {t.name} · {formatUGX(t.price)}
                 </button>
               );
             })}

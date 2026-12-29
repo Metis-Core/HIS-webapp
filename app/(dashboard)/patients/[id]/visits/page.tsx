@@ -1,23 +1,20 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { Suspense } from 'react';
 import { useParams } from 'next/navigation';
-import { PatientTimeline, VisitDrawer } from '@/components';
-import { getPatientHistory } from '@/data/patient-history';
-import type { IPatientHistoryEvent } from '@/data/patient-history';
-import { usePatient } from '@/hooks';
+import PatientTimeline from '@/components/timeline/patient-timeline';
 
 export default function PatientVisitsPage() {
   const params = useParams<{ id: string }>();
-  const { patient } = usePatient(params.id);
-  const history = useMemo(() => (patient ? getPatientHistory(patient.id) : []), [patient]);
-  const [selected, setSelected] = useState<IPatientHistoryEvent | null>(null);
-
   return (
-    <section className="rounded-lg border border-line bg-surface-raised p-5">
-      <h2 className="mb-4 text-xs font-semibold uppercase tracking-wide text-ink-muted">Activity timeline</h2>
-      <PatientTimeline events={history} onSelect={setSelected} />
-      <VisitDrawer visit={selected} onClose={() => setSelected(null)} />
+    <section className="flex flex-col gap-3">
+      <div>
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Visits</h2>
+        <p className="mt-1 text-xs text-ink-muted">Newest first. Click a visit to see its care pathway.</p>
+      </div>
+      <Suspense>
+        <PatientTimeline patientId={params.id} />
+      </Suspense>
     </section>
   );
 }

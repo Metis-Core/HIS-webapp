@@ -13,7 +13,8 @@ interface LabTestDrawerProps {
   mode: ModalDrawerModeEnum | null;
   test: ILabTest | null;
   onClose: () => void;
-  onSave: (payload: ICreateLabTestDto | IUpdateLabTestDto, id?: string) => Promise<void>;
+  /** Resolves true once saved; the drawer stays open after a failure so the user can retry. */
+  onSave: (payload: ICreateLabTestDto | IUpdateLabTestDto, id?: string) => Promise<boolean>;
 }
 
 const valuesFrom = (test: ILabTest): LabTestFormValues => ({
@@ -88,10 +89,7 @@ function LabTestForm({ test, onClose, onSave }: LabTestFormProps) {
     };
     setBusy(true);
     try {
-      await onSave(payload, test?.id);
-      onClose();
-    } catch {
-      // onSave already reported the failure; keep the form open for a retry.
+      if (await onSave(payload, test?.id)) onClose();
     } finally {
       setBusy(false);
     }

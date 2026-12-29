@@ -2,12 +2,9 @@
 
 import { SWRConfig } from 'swr';
 import { api } from '@/helpers/axios';
+import { unwrapData } from '@/helpers/envelope';
 
-const fetcher = (url: string) =>
-  api.get(url).then((r) => {
-    const body = r.data;
-    return body && typeof body === 'object' && body.status === 'success' && 'data' in body ? body.data : body;
-  });
+const fetcher = (url: string) => api.get(url).then((r) => unwrapData(r.data));
 
 export default function SwrProvider({ children }: { children: React.ReactNode }) {
   return (

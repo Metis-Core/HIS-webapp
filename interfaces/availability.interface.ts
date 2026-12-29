@@ -47,6 +47,37 @@ export interface IStaffAvailabilityFilters extends IPageQuery {
   includeInactive?: boolean;
 }
 
+/** One busy or away period as shown on the calendar. */
+export interface IAvailabilityWindow {
+  id: string;
+  status: AvailabilityStatusEnum;
+  startsAt: string;
+  endsAt: string | null;
+  note: string | null;
+}
+
+export interface IStaffCalendarRow {
+  id: string;
+  username: string;
+  role: UserRoleEnum;
+  department: DepartmentEnum;
+  accountStatus: string;
+  /** Periods overlapping the requested range. */
+  periods: IAvailabilityWindow[];
+}
+
+export interface IAvailabilityCalendarFilters extends IPageQuery {
+  /** ISO instants; `to` is exclusive. */
+  from: string;
+  to: string;
+  userIds?: string[];
+  roles?: UserRoleEnum[];
+  departments?: DepartmentEnum[];
+  /** People with any of these statuses during the range; available = nothing planned. */
+  statuses?: AvailabilityStatusEnum[];
+  includeInactive?: boolean;
+}
+
 export interface IDoctorSummary {
   id: string;
   username: string;

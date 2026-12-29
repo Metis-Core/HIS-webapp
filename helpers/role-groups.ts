@@ -1,4 +1,4 @@
-import { UserRoleEnum } from '@/enum';
+import { DepartmentEnum, UserRoleEnum } from '@/enum';
 
 export const RoleGroups = {
   ADMINS: [UserRoleEnum.SUPER_ADMIN, UserRoleEnum.ADMIN] as const,
@@ -39,6 +39,17 @@ export const RoleGroups = {
 
   NURSING_ADMIN: [UserRoleEnum.SUPER_ADMIN, UserRoleEnum.ADMIN, UserRoleEnum.NURSE] as const,
 
+  PROCEDURE_ORDERERS: [
+    UserRoleEnum.SUPER_ADMIN,
+    UserRoleEnum.ADMIN,
+    UserRoleEnum.DOCTOR,
+    UserRoleEnum.NURSE,
+    UserRoleEnum.RECEPTIONIST,
+  ] as const,
+
+  // Mirrors the API's DISPENSERS: dispense, and close what won't be given.
+  DISPENSERS: [UserRoleEnum.SUPER_ADMIN, UserRoleEnum.ADMIN, UserRoleEnum.PHARMACIST] as const,
+
   FINANCE_MANAGERS: [UserRoleEnum.SUPER_ADMIN, UserRoleEnum.ADMIN, UserRoleEnum.ACCOUNTANT] as const,
 
   BILLING: [UserRoleEnum.SUPER_ADMIN, UserRoleEnum.ADMIN, UserRoleEnum.ACCOUNTANT, UserRoleEnum.RECEPTIONIST] as const,
@@ -54,4 +65,27 @@ export const roleInGroup = (role: UserRoleEnum | undefined | null, group: RoleGr
 export const roleInAny = (role: UserRoleEnum | undefined | null, roles: readonly UserRoleEnum[]) => {
   if (!role) return false;
   return roles.includes(role);
+};
+
+const CLINICAL = [UserRoleEnum.DOCTOR, UserRoleEnum.NURSE] as const;
+
+// Mirrors the API's department access policy; administrators may act on every queue.
+const STAGE_ROLES: Record<DepartmentEnum, readonly UserRoleEnum[]> = {
+  [DepartmentEnum.RECEPTION]: [UserRoleEnum.RECEPTIONIST],
+  [DepartmentEnum.TRIAGE]: CLINICAL,
+  [DepartmentEnum.OUTPATIENT_CLINIC]: CLINICAL,
+  [DepartmentEnum.INPATIENT_WARD]: CLINICAL,
+  [DepartmentEnum.DENTAL]: CLINICAL,
+  [DepartmentEnum.ANTENATAL]: CLINICAL,
+  [DepartmentEnum.MAIN_LABORATORY]: [UserRoleEnum.LAB_TECH],
+  [DepartmentEnum.RADIOLOGY]: [...CLINICAL, UserRoleEnum.LAB_TECH],
+  [DepartmentEnum.MAIN_PHARMACY]: [UserRoleEnum.PHARMACIST],
+  [DepartmentEnum.FINANCE]: [UserRoleEnum.ACCOUNTANT, UserRoleEnum.RECEPTIONIST],
+  [DepartmentEnum.ADMINISTRATION]: [],
+};
+
+/** Whether the role may call, start, complete or skip a patient in this department's queue. */
+export const canActOnStage = (role: UserRoleEnum | undefined | null, department: `${DepartmentEnum}`) => {
+  if (!role) return false;
+  return roleInGroup(role, 'ADMINS') || (STAGE_ROLES[department as DepartmentEnum] ?? []).includes(role);
 };

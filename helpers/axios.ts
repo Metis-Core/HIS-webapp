@@ -1,4 +1,6 @@
 import axios, { AxiosError, type AxiosResponse } from 'axios';
+import { AuthEndpointEnum } from '@/enum';
+import type { IAuthTokens } from '@/interfaces';
 import { isFailureEnvelope } from './errors';
 import tokenStore from './tokens';
 
@@ -17,7 +19,26 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-let refreshPromise: Promise<void> | null = null;
+let refreshPromise: Promise<IAuthTokens> | null = null;
+
+/**
+ * Refresh tokens rotate, so two refreshes racing with the same token would get the second one refused and sign
+ * the user out. Every caller (sign-in bootstrap and the 401 retry below) shares the one refresh in flight.
+ */
+export function refreshSession(): Promise<IAuthTokens> {
+  refreshPromise ??= (async () => {
+    try {
+      const refreshToken = tokenStore.getRefreshToken();
+      if (!refreshToken) throw new Error('No refresh token');
+      const { data } = await publicApi.post<IAuthTokens>(AuthEndpointEnum.REFRESH, { refreshToken });
+      tokenStore.setTokens(data);
+      return data;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+  return refreshPromise;
+}
 
 /**
  * Some legacy endpoints answered failures with HTTP 200 and `{ status: 'failed' }`.
@@ -35,20 +56,10 @@ api.interceptors.response.use(rejectFailureEnvelope, async (error) => {
   const original = error.config;
   if (error.response?.status === 401 && !original._retry) {
     original._retry = true;
-    if (!refreshPromise) {
-      refreshPromise = (async () => {
-        try {
-          const refreshToken = tokenStore.getRefreshToken();
-          if (!refreshToken) throw new Error('No refresh token');
-          const { data } = await publicApi.post('/auth/refresh', { refreshToken });
-          tokenStore.setTokens(data);
-        } finally {
-          refreshPromise = null;
-        }
-      })();
-    }
     try {
-      await refreshPromise;
+      const current = tokenStore.getAccessToken();
+      // A refresh that finished after this request was sent already replaced its token; just send it again.
+      if (!current || original.headers.Authorization === `Bearer ${current}`) await refreshSession();
       original.headers.Authorization = `Bearer ${tokenStore.getAccessToken()}`;
       return api(original);
     } catch {

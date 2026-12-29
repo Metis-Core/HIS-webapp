@@ -8,6 +8,7 @@ import RemoteSearchSelect from '@/components/inputs/remote-search-select';
 import Segmented from '@/components/inputs/segmented';
 import { ButtonVariantEnum, OrderKindEnum, OrderPriorityEnum } from '@/enum';
 import { extractErrorMessage } from '@/helpers/errors';
+import { formatUGX } from '@/helpers/format';
 import { PICKER_PAGE_SIZE } from '@/helpers/pagination';
 import { procedureTestsService } from '@/helpers/procedure-tests.service';
 import { useProcedureOrders } from '@/hooks';
@@ -21,7 +22,7 @@ const KINDS = Object.values(OrderKindEnum).map((value) => ({ value, label: KIND_
 const PRIORITIES = Object.values(OrderPriorityEnum).map((value) => ({ value, label: PRIORITY_LABEL[value] }));
 
 const testOption = (test: IProcedureTest): IOption => ({
-  label: `${test.name} · UGX ${test.price.toLocaleString('en-US')}`,
+  label: `${test.name} · ${formatUGX(test.price)}`,
   value: test.id,
 });
 

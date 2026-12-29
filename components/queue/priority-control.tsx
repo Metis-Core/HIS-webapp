@@ -1,10 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { toast } from 'sonner';
 import { Button, Dropdown, Input } from '@/components';
 import { ButtonVariantEnum, TriageCategoryEnum } from '@/enum';
-import { extractErrorMessage } from '@/helpers/errors';
+import { toastPromise } from '@/helpers/toast';
 import visitsService from '@/helpers/visits.service';
 import type { IOption } from '@/interfaces';
 
@@ -31,23 +30,20 @@ export default function PriorityControl({ visitId, current, onChanged }: Props) 
     if (!category || !canSave) return;
     setSaving(true);
     try {
-      await toast
-        .promise(
-          visitsService.changePriority(visitId, {
-            triageCategory: category.value as TriageCategoryEnum,
-            reason: reason.trim(),
-          }),
-          {
-            loading: 'Updating priority…',
-            success: 'Priority updated in every queue',
-            error: (err: unknown) => extractErrorMessage(err, "Couldn't update priority — retry"),
-          },
-        )
-        .unwrap();
+      const { ok } = await toastPromise(
+        visitsService.changePriority(visitId, {
+          triageCategory: category.value as TriageCategoryEnum,
+          reason: reason.trim(),
+        }),
+        {
+          loading: 'Updating priority…',
+          success: 'Priority updated in every queue',
+          error: "Couldn't update priority — retry",
+        },
+      );
+      if (!ok) return;
       setReason('');
       await onChanged();
-    } catch {
-      // The toast already shows the reason.
     } finally {
       setSaving(false);
     }

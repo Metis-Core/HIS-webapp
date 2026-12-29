@@ -5,11 +5,12 @@ import Link from 'next/link';
 import { format } from 'date-fns';
 import { FaBaby } from 'react-icons/fa';
 import { EmptyState, Input, Pagination, Pill } from '@/components';
-import LabResultTable from '@/components/lab/lab-result-table';
 import { PillVariantEnum } from '@/enum';
 import type { ClinicRecordKindEnum } from '@/enum/clinic.enum';
-import { useClinicRecords, useClinicTemplates, usePagedSearch } from '@/hooks';
+import { useClinicRecords, usePagedSearch } from '@/hooks';
+import AmendedPill from './amended-pill';
 import { KIND_LABEL, recordSummary } from './clinic-format';
+import ClinicRecordView from './clinic-record-view';
 
 const TH = 'px-4 py-2.5 text-xs font-medium uppercase tracking-wide';
 
@@ -19,7 +20,6 @@ export default function ClinicRegister({ kind }: { kind: ClinicRecordKindEnum })
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [open, setOpen] = useState<string | null>(null);
-  const templates = useClinicTemplates();
   const { records, pagination } = useClinicRecords({
     kind,
     page,
@@ -82,31 +82,27 @@ export default function ClinicRegister({ kind }: { kind: ClinicRecordKindEnum })
                         </div>
                         <div className="text-xs text-ink-muted">{patient?.mrn}</div>
                       </td>
-                      <td className="px-4 py-3 text-sm text-ink">{recordSummary(record)}</td>
+                      <td className="px-4 py-3 text-sm text-ink">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {recordSummary(record)}
+                          {record.amendedAt && <AmendedPill />}
+                        </div>
+                      </td>
                       <td className="px-4 py-3">
                         {flagged > 0 ? <Pill variant={PillVariantEnum.WARNING}>{flagged} flagged</Pill> : '—'}
                       </td>
                       <td className="px-4 py-3 text-xs text-ink-muted">{record.recordedBy?.username ?? '—'}</td>
                     </tr>
-                    {open === record.id && templates && patient && (
+                    {open === record.id && patient && (
                       <tr className="border-b border-line bg-surface">
                         <td colSpan={5} className="px-4 py-3">
-                          <LabResultTable
-                            item={{
-                              resultData: record.data,
-                              resultFlags: record.flags,
-                              test: { resultSchema: templates.templates[record.kind] },
-                            }}
-                            patient={patient}
-                          />
-                          {record.visitId && (
-                            <Link
-                              href={`/queue/${record.visitId}`}
-                              className="mt-2 inline-block text-xs font-medium text-brand"
-                            >
-                              Open the visit
-                            </Link>
-                          )}
+                          <ClinicRecordView record={record} patient={patient}>
+                            {record.visitId && (
+                              <Link href={`/queue/${record.visitId}`} className="text-xs font-medium text-brand">
+                                Open the visit
+                              </Link>
+                            )}
+                          </ClinicRecordView>
                         </td>
                       </tr>
                     )}

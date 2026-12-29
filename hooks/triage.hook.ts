@@ -1,58 +1,28 @@
 'use client';
 
-import useSWR, { useSWRConfig } from 'swr';
+import useSWR from 'swr';
 import { TriageEndpointEnum, TriageStatusEnum } from '@/enum';
-import triageService from '@/helpers/triage.service';
-import type {
-  ICreateTriageDto,
-  IPageQuery,
-  IPagination,
-  ITriage,
-  ITriageFilters,
-  IUpdateTriageDto,
-} from '@/interfaces';
-import { asList } from './utils';
 import { pageInfo } from '@/helpers/pagination';
+import triageService from '@/helpers/triage.service';
+import type { IPageQuery, IPagination, ITriage, ITriageFilters } from '@/interfaces';
+import { keyStartsWith, useCrudList } from './use-crud-list';
+import { asList } from './utils';
 
-const isTriageOrQueueKey = (key: unknown) =>
-  typeof key === 'string' && (key.startsWith(TriageEndpointEnum.BASE) || key.startsWith('/visits'));
+const isTriageOrQueueKey = keyStartsWith(TriageEndpointEnum.BASE, '/visits');
 
 export function useTriage(filters: ITriageFilters = {}) {
-  const { mutate } = useSWRConfig();
-  const url = triageService.buildListUrl(filters);
-
-  const { data, error, isLoading } = useSWR<IPagination<ITriage>>(url, { keepPreviousData: true });
-
-  const invalidate = () => mutate(isTriageOrQueueKey);
-
-  const createTriage = async (dto: ICreateTriageDto) => {
-    const triage = await triageService.create(dto);
-    await invalidate();
-    return triage;
-  };
-
-  const updateTriage = async (id: string, dto: IUpdateTriageDto) => {
-    const triage = await triageService.update(id, dto);
-    await invalidate();
-    return triage;
-  };
-
-  const removeTriage = async (id: string) => {
-    await triageService.remove(id);
-    await invalidate();
-  };
-
+  const list = useCrudList(triageService, filters, { invalidates: isTriageOrQueueKey });
   return {
-    triages: data?.items ?? [],
-    total: data?.total ?? 0,
-    pagination: pageInfo(data, filters.limit),
-    page: data?.page ?? 1,
-    limit: data?.limit ?? 20,
-    isLoading,
-    error,
-    createTriage,
-    updateTriage,
-    removeTriage,
+    triages: list.items,
+    total: list.total,
+    pagination: list.pagination,
+    page: list.pagination.page,
+    limit: list.pagination.limit,
+    isLoading: list.isLoading,
+    error: list.error,
+    createTriage: list.create,
+    updateTriage: list.update,
+    removeTriage: list.remove,
   };
 }
 

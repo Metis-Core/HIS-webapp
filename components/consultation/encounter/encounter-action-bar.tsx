@@ -36,7 +36,7 @@ export default function EncounterActionBar({ form, onSave, onCancel, onSign }: E
           </Button>
           <Button type="button" variant={ButtonVariantEnum.SECONDARY} onClick={onCancel}>
             <FaBan className="text-xs" />
-            Cancel visit
+            Cancel consultation
           </Button>
           <Button type="button" variant={ButtonVariantEnum.PRIMARY} onClick={onSign}>
             <FaCheckCircle className="text-xs" />

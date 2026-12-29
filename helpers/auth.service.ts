@@ -1,4 +1,4 @@
-import { api, publicApi } from './axios';
+import { api, publicApi, refreshSession } from './axios';
 import tokenStore from './tokens';
 import type { IAuthTokens, ILoginDto, IUser } from '@/interfaces';
 import { AuthEndpointEnum } from '@/enum';
@@ -15,12 +15,8 @@ class AuthService {
     return data;
   }
 
-  async refresh(): Promise<IAuthTokens> {
-    const refreshToken = tokenStore.getRefreshToken();
-    if (!refreshToken) throw new Error('No refresh token');
-    const { data } = await publicApi.post<IAuthTokens>(AuthEndpointEnum.REFRESH, { refreshToken });
-    tokenStore.setTokens(data);
-    return data;
+  refresh(): Promise<IAuthTokens> {
+    return refreshSession();
   }
 
   /**
@@ -32,9 +28,23 @@ class AuthService {
     tokenStore.setTokens(data);
   }
 
+  /**
+   * Asks the administrators to reset a forgotten password. The API answers the same whether or not the account
+   * exists, so nothing here reveals who has an account.
+   */
+  async requestPasswordReset(identifier: string): Promise<void> {
+    await publicApi.post(AuthEndpointEnum.PASSWORD_RESET_REQUESTS, { identifier });
+  }
+
   /** Self-service username change; the API asks for the current password again. */
   async updateProfile(username: string, currentPassword: string): Promise<IUser> {
     const { data } = await api.patch<IUser>(AuthEndpointEnum.ME, { username, currentPassword });
+    return data;
+  }
+
+  /** Records that the welcome tour is finished, so it is not shown again on sign-in. */
+  async completeOnboarding(): Promise<IUser> {
+    const { data } = await api.post<IUser>(AuthEndpointEnum.ONBOARDING);
     return data;
   }
 

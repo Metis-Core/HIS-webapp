@@ -415,11 +415,12 @@ export function getQueueEntry(id: string) {
   return queueEntries.find((entry) => entry.id === id) ?? null;
 }
 
+// The API sends surgery, post-operative care and admission to the same inpatient ward queue.
 export const departmentStageMap: Record<DepartmentEnum, QueueStageEnum> = {
   [DepartmentEnum.RECEPTION]: QueueStageEnum.RECEPTION,
   [DepartmentEnum.TRIAGE]: QueueStageEnum.EXAMINATION,
   [DepartmentEnum.OUTPATIENT_CLINIC]: QueueStageEnum.CONSULTATION,
-  [DepartmentEnum.INPATIENT_WARD]: QueueStageEnum.POSTOPERATIVE,
+  [DepartmentEnum.INPATIENT_WARD]: QueueStageEnum.WARD,
   [DepartmentEnum.MAIN_LABORATORY]: QueueStageEnum.LAB,
   [DepartmentEnum.RADIOLOGY]: QueueStageEnum.RADIOLOGY,
   [DepartmentEnum.DENTAL]: QueueStageEnum.DENTAL,

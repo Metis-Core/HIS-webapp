@@ -4,6 +4,7 @@ import { NotificationEndpointEnum } from '@/enum';
 import type {
   ICreateNotificationDto,
   IMarkAllReadResponse,
+  IMarkNotificationsReadDto,
   INotification,
   INotificationFilters,
   IPagination,
@@ -47,6 +48,11 @@ class NotificationsService extends CrudService<
 
   async markAllRead(): Promise<IMarkAllReadResponse> {
     const { data } = await api.post<IMarkAllReadResponse>(NotificationEndpointEnum.READ_ALL);
+    return data;
+  }
+
+  async markMatchingRead(dto: IMarkNotificationsReadDto): Promise<IMarkAllReadResponse> {
+    const { data } = await api.post<IMarkAllReadResponse>(NotificationEndpointEnum.READ, dto);
     return data;
   }
 }

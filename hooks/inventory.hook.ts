@@ -1,11 +1,10 @@
 'use client';
 
 import useSWR, { useSWRConfig } from 'swr';
+import { useCrudList } from './use-crud-list';
 import { InventoryEndpointEnum } from '@/enum';
 import { inventoryItemsService, inventoryStockService, inventoryStoresService } from '@/helpers/inventory.service';
 import type {
-  ICreateInventoryItemDto,
-  ICreateInventoryStoreDto,
   ICreateInventoryTransactionDto,
   IInventoryItem,
   IInventoryItemFilters,
@@ -16,46 +15,22 @@ import type {
   IInventoryTransactionFilters,
   IPageQuery,
   IPagination,
-  IUpdateInventoryItemDto,
-  IUpdateInventoryStoreDto,
 } from '@/interfaces';
 import { pageInfo } from '@/helpers/pagination';
 
 const isInventoryKey = (key: unknown) => typeof key === 'string' && key.startsWith('/inventory');
 
 export function useInventoryItems(filters: IInventoryItemFilters = {}) {
-  const { mutate } = useSWRConfig();
-  const url = inventoryItemsService.buildListUrl(filters);
-
-  const { data, error, isLoading } = useSWR<IPagination<IInventoryItem>>(url, { keepPreviousData: true });
-  const invalidate = () => mutate(isInventoryKey);
-
-  const createItem = async (dto: ICreateInventoryItemDto) => {
-    const item = await inventoryItemsService.create(dto);
-    await invalidate();
-    return item;
-  };
-
-  const updateItem = async (id: string, dto: IUpdateInventoryItemDto) => {
-    const item = await inventoryItemsService.update(id, dto);
-    await invalidate();
-    return item;
-  };
-
-  const removeItem = async (id: string) => {
-    await inventoryItemsService.remove(id);
-    await invalidate();
-  };
-
+  const list = useCrudList(inventoryItemsService, filters, { invalidates: isInventoryKey });
   return {
-    items: data?.items ?? [],
-    total: data?.total ?? 0,
-    pagination: pageInfo(data, filters.limit),
-    isLoading,
-    error,
-    createItem,
-    updateItem,
-    removeItem,
+    items: list.items,
+    total: list.total,
+    pagination: list.pagination,
+    isLoading: list.isLoading,
+    error: list.error,
+    createItem: list.create,
+    updateItem: list.update,
+    removeItem: list.remove,
   };
 }
 
@@ -66,39 +41,15 @@ export function useInventoryItem(id: string | null | undefined) {
 }
 
 export function useInventoryStores(query: IPageQuery = {}) {
-  const { mutate } = useSWRConfig();
-  const url = inventoryStoresService.buildListUrl(query);
-
-  const { data, error, isLoading } = useSWR<IPagination<IInventoryStore>>(url, { keepPreviousData: true });
-  const invalidate = () => mutate(isInventoryKey);
-
-  const stores = data?.items ?? [];
-
-  const createStore = async (dto: ICreateInventoryStoreDto) => {
-    const store = await inventoryStoresService.create(dto);
-    await invalidate();
-    return store;
-  };
-
-  const updateStore = async (id: string, dto: IUpdateInventoryStoreDto) => {
-    const store = await inventoryStoresService.update(id, dto);
-    await invalidate();
-    return store;
-  };
-
-  const removeStore = async (id: string) => {
-    await inventoryStoresService.remove(id);
-    await invalidate();
-  };
-
+  const list = useCrudList(inventoryStoresService, query, { invalidates: isInventoryKey });
   return {
-    stores,
-    pagination: pageInfo(data, query.limit),
-    isLoading,
-    error,
-    createStore,
-    updateStore,
-    removeStore,
+    stores: list.items,
+    pagination: list.pagination,
+    isLoading: list.isLoading,
+    error: list.error,
+    createStore: list.create,
+    updateStore: list.update,
+    removeStore: list.remove,
   };
 }
 

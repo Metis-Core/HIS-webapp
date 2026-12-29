@@ -23,6 +23,7 @@ export enum QueueStageEnum {
   ANTENATAL = 'antenatal',
   PHARMACY = 'pharmacy',
   SURGERY = 'surgery',
+  WARD = 'ward',
   POSTOPERATIVE = 'postoperative',
   FOLLOWUP = 'follow-up',
   BILLING = 'billing',

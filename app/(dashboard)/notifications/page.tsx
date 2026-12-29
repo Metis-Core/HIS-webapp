@@ -2,7 +2,6 @@
 
 import { useRouter } from 'next/navigation';
 import { FaBell } from 'react-icons/fa';
-import { toast } from 'sonner';
 import { Button, EmptyState, PageHeader, Pagination, Pill, Stats } from '@/components';
 import {
   ButtonVariantEnum,
@@ -12,7 +11,9 @@ import {
   StatVariantEnum,
 } from '@/enum';
 import { useListTotal, useMyNotifications, useUrlPage } from '@/hooks';
+import { formatTimestamp } from '@/helpers/format';
 import notificationsService from '@/helpers/notifications.service';
+import { toastPromise } from '@/helpers/toast';
 import type { INotification } from '@/interfaces';
 
 const priorityVariant: Record<NotificationPriorityEnum, PillVariantEnum> = {
@@ -51,7 +52,7 @@ export default function NotificationsPage() {
   ];
 
   const readAll = async () => {
-    await toast.promise(markAllRead(), {
+    await toastPromise(markAllRead(), {
       loading: 'Marking all as read…',
       success: 'All caught up',
       error: "Couldn't update — retry",
@@ -65,7 +66,7 @@ export default function NotificationsPage() {
   };
 
   const archiveOne = async (n: INotification) => {
-    await toast.promise(archive(n.id), {
+    await toastPromise(archive(n.id), {
       loading: 'Archiving…',
       success: 'Archived',
       error: "Couldn't archive — retry",
@@ -110,7 +111,7 @@ export default function NotificationsPage() {
                   <Pill variant={statusVariant[n.status] ?? PillVariantEnum.DEFAULT}>{n.status}</Pill>
                 </div>
                 <p className="mt-0.5 line-clamp-2 text-sm text-ink-muted">{n.body}</p>
-                <p className="mt-0.5 text-xs text-ink-muted tabular-nums">{new Date(n.createdAt).toLocaleString()}</p>
+                <p className="mt-0.5 text-xs text-ink-muted tabular-nums">{formatTimestamp(n.createdAt)}</p>
               </div>
               <span
                 onClick={(e) => {

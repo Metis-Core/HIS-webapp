@@ -59,7 +59,17 @@ export default function LabItemCard({ order, item, onChanged }: LabItemCardProps
     return run(() => actions.amend(order.id, item.id, { ...s, reason: reason.trim() }), 'Result amended');
   };
 
-  const showForm = ENTRY.includes(item.status) || (item.status === S.RESULT_READY && editing);
+  const entering = ENTRY.includes(item.status);
+  const showForm = entering || (item.status === S.RESULT_READY && editing);
+  const stepActions = (
+    <LabItemActions
+      status={item.status}
+      busy={busy}
+      onMove={move}
+      onVerify={verify}
+      onAmend={() => setAmending(true)}
+    />
+  );
   const stamps = [
     stamp('Collected', item.collectedAt, item.collectedBy),
     stamp('Resulted', item.resultedAt, item.resultedBy),
@@ -78,6 +88,7 @@ export default function LabItemCard({ order, item, onChanged }: LabItemCardProps
         <Pill variant={itemStatusVariant[item.status]}>{item.status.replaceAll('_', ' ')}</Pill>
       </div>
 
+      {entering && stepActions}
       {showForm ? (
         <LabResultForm
           item={item}
@@ -124,15 +135,7 @@ export default function LabItemCard({ order, item, onChanged }: LabItemCardProps
         canDelete={item.status !== S.VERIFIED && item.status !== S.CANCELLED}
       />
       {item.status === S.VERIFIED && <LabAmendmentTrail orderId={order.id} itemId={item.id} />}
-      {!showForm && !amending && (
-        <LabItemActions
-          status={item.status}
-          busy={busy}
-          onMove={move}
-          onVerify={verify}
-          onAmend={() => setAmending(true)}
-        />
-      )}
+      {!showForm && !amending && stepActions}
     </section>
   );
 }

@@ -2,6 +2,7 @@
 
 import useSWR, { useSWRConfig } from 'swr';
 import { MessageEndpointEnum } from '@/enum/message.enum';
+import { NotificationEndpointEnum } from '@/enum/notification.enum';
 import { messagesService } from '@/helpers/messages.service';
 import type { MessageTeamEnum } from '@/enum/message.enum';
 import type {
@@ -12,17 +13,26 @@ import type {
   ISendMessageDto,
   ITeamConversation,
 } from '@/interfaces';
+import { keyStartsWith } from './use-crud-list';
 
 const POLL_MS = 30_000;
 
 const isMessageKey = (key: unknown) => typeof key === 'string' && key.startsWith(MessageEndpointEnum.BASE);
 
-/** Unread count for the sidebar badge; a live notification refreshes it, polling repairs a missed one. */
-export function useUnreadMessages(enabled = true) {
-  const { data } = useSWR<{ unread: number }>(enabled ? messagesService.unreadUrl() : null, {
+// Reading a conversation also clears its message notifications on the server, so the bell and catch-up refresh too.
+const isReadKey = keyStartsWith(MessageEndpointEnum.BASE, NotificationEndpointEnum.BASE);
+
+/** Unread messages, undefined until the first answer; a live notification refreshes it, polling repairs a missed one. */
+export function useUnreadMessageCount(enabled = true): number | undefined {
+  const { data, error } = useSWR<{ unread: number }>(enabled ? messagesService.unreadUrl() : null, {
     refreshInterval: POLL_MS,
   });
-  return data?.unread ?? 0;
+  return data?.unread ?? (error ? 0 : undefined);
+}
+
+/** Unread count for the sidebar badge. */
+export function useUnreadMessages(enabled = true) {
+  return useUnreadMessageCount(enabled) ?? 0;
 }
 
 export function useConversations() {
@@ -41,7 +51,7 @@ export function useThread(userId: string | null) {
   const markRead = async () => {
     if (!userId) return;
     await messagesService.markRead(userId);
-    await mutate(isMessageKey);
+    await mutate(isReadKey);
   };
 
   const send = async (dto: ISendMessageDto) => {
@@ -83,7 +93,7 @@ export function useTeamThread(team: MessageTeamEnum | null) {
   const markRead = async () => {
     if (!team) return;
     await messagesService.markTeamRead(team);
-    await mutate(isMessageKey);
+    await mutate(isReadKey);
   };
 
   const send = async (dto: ISendMessageDto) => {

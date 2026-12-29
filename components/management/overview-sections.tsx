@@ -2,11 +2,10 @@
 
 import type { ReactNode } from 'react';
 import AvailabilityPill from '@/components/availability/availability-pill';
-import { formatUGX } from '@/components/billing/billing-format';
+import DataTable from '@/components/tables/data-table';
+import { formatUGX } from '@/helpers/format';
 import type { IAnalyticsOverview, ICountRow } from '@/interfaces';
 import { formatWait, titleCase } from './management-format';
-
-const TH = 'px-4 py-2.5 text-xs font-medium uppercase tracking-wide';
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
@@ -56,30 +55,35 @@ export default function OverviewSections({ overview }: { overview: IAnalyticsOve
       </Section>
 
       <Section title="Time spent waiting" hint="Average from being ready for a stage to being called, by department.">
-        {waits.length === 0 ? (
-          <p className="text-sm text-ink-muted">No finished stages in this period.</p>
-        ) : (
-          <table className="w-full text-left">
-            <thead className="border-b border-line text-ink-muted">
-              <tr>
-                <th className={TH}>Department</th>
-                <th className={`${TH} text-right`}>Served</th>
-                <th className={`${TH} text-right`}>Average wait</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {waits.map((row) => (
-                <tr key={row.department}>
-                  <td className="px-4 py-2 text-sm text-ink">{titleCase(row.department)}</td>
-                  <td className="px-4 py-2 text-right text-sm tabular-nums text-ink-muted">{row.served}</td>
-                  <td className="px-4 py-2 text-right text-sm tabular-nums text-ink">
-                    {formatWait(row.averageWaitSeconds)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+        <DataTable
+          dense
+          caption="Average wait by department"
+          rows={waits}
+          rowKey={(row) => row.department}
+          empty={<p className="text-sm text-ink-muted">No finished stages in this period.</p>}
+          columns={[
+            {
+              key: 'department',
+              header: 'Department',
+              className: 'text-ink',
+              cell: (row) => titleCase(row.department),
+            },
+            {
+              key: 'served',
+              header: 'Served',
+              align: 'right',
+              className: 'tabular-nums text-ink-muted',
+              cell: (row) => row.served,
+            },
+            {
+              key: 'wait',
+              header: 'Average wait',
+              align: 'right',
+              className: 'tabular-nums text-ink',
+              cell: (row) => formatWait(row.averageWaitSeconds),
+            },
+          ]}
+        />
       </Section>
 
       <Section title="Clinical activity">

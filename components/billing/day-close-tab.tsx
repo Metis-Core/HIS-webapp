@@ -3,13 +3,14 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button, Input, Pagination, Pill } from '@/components';
+import DataTable from '@/components/tables/data-table';
 import { ButtonVariantEnum, PaymentMethodEnum, PillVariantEnum } from '@/enum';
 import { extractErrorMessage } from '@/helpers/errors';
 import { ledgerService } from '@/helpers/ledger.service';
 import { useDayClosings, useDaySummary, useLedgerRefresh } from '@/hooks';
-import { formatDay, formatUGX, METHOD_LABEL, todayInput } from './billing-format';
-
-const TH = 'px-4 py-2.5 text-xs font-medium uppercase tracking-wide';
+import { METHOD_LABEL } from './billing-format';
+import { formatDay, formatUGX, todayInput } from '@/helpers/format';
+import { useConfirm } from '@/providers/confirm.provider';
 
 export default function DayCloseTab({ canReopen }: { canReopen: boolean }) {
   const [date, setDate] = useState(todayInput());
@@ -21,6 +22,7 @@ export default function DayCloseTab({ canReopen }: { canReopen: boolean }) {
   const { summary } = useDaySummary(date);
   const { closings, pagination } = useDayClosings(historyPage);
   const refresh = useLedgerRefresh();
+  const confirm = useConfirm();
 
   const countedValue = counted === '' ? undefined : Number(counted);
   const variance = countedValue === undefined || !summary ? null : countedValue - summary.expectedCash;
@@ -31,7 +33,12 @@ export default function DayCloseTab({ canReopen }: { canReopen: boolean }) {
     if (countedValue !== undefined && (!Number.isInteger(countedValue) || countedValue < 0)) {
       return setError('Counted cash must be a whole number of shillings');
     }
-    if (!confirm(`Close out ${formatDay(date)}? Payments for the day can no longer be voided.`)) return;
+    const confirmed = await confirm({
+      title: `Close out ${formatDay(date)}?`,
+      message: 'Payments for the day can no longer be voided.',
+      confirmLabel: 'Close out',
+    });
+    if (!confirmed) return;
     setBusy(true);
     setError(null);
     try {
@@ -48,7 +55,13 @@ export default function DayCloseTab({ canReopen }: { canReopen: boolean }) {
   };
 
   const reopen = async (businessDate: string) => {
-    if (!confirm(`Reopen ${formatDay(businessDate)}? Its payments become editable again.`)) return;
+    const confirmed = await confirm({
+      title: `Reopen ${formatDay(businessDate)}?`,
+      message: 'Its payments become editable again.',
+      confirmLabel: 'Reopen',
+      danger: true,
+    });
+    if (!confirmed) return;
     try {
       await ledgerService.reopenDay(businessDate);
       await refresh();
@@ -93,24 +106,29 @@ export default function DayCloseTab({ canReopen }: { canReopen: boolean }) {
             </p>
 
             {summary.byCashier.length > 0 && (
-              <table className="w-full text-left">
-                <thead className="border-b border-line text-ink-muted">
-                  <tr>
-                    <th className={TH}>Received by</th>
-                    <th className={`${TH} text-right`}>Payments</th>
-                    <th className={`${TH} text-right`}>Total</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {summary.byCashier.map((cashier) => (
-                    <tr key={cashier.userId}>
-                      <td className="px-4 py-2 text-sm text-ink">{cashier.username}</td>
-                      <td className="px-4 py-2 text-right text-sm tabular-nums text-ink-muted">{cashier.count}</td>
-                      <td className="px-4 py-2 text-right text-sm tabular-nums text-ink">{formatUGX(cashier.total)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <DataTable
+                dense
+                caption="Payments by cashier"
+                rows={summary.byCashier}
+                rowKey={(cashier) => cashier.userId}
+                columns={[
+                  { key: 'cashier', header: 'Received by', className: 'text-ink', cell: (cashier) => cashier.username },
+                  {
+                    key: 'count',
+                    header: 'Payments',
+                    align: 'right',
+                    className: 'tabular-nums text-ink-muted',
+                    cell: (cashier) => cashier.count,
+                  },
+                  {
+                    key: 'total',
+                    header: 'Total',
+                    align: 'right',
+                    className: 'tabular-nums text-ink',
+                    cell: (cashier) => formatUGX(cashier.total),
+                  },
+                ]}
+              />
             )}
 
             {!summary.closed && (

@@ -1,10 +1,12 @@
 'use client';
 
-import useSWR, { useSWRConfig } from 'swr';
+import useSWR from 'swr';
+import { keyStartsWith, usePagedList } from './use-crud-list';
 import { PharmacyEndpointEnum } from '@/enum';
 import pharmacyService from '@/helpers/pharmacy.service';
 import { asList } from './utils';
 import type {
+  ICloseRemainingDto,
   ICreatePrescriptionDto,
   IDispense,
   IDispensePrescriptionDto,
@@ -15,43 +17,24 @@ import type {
 } from '@/interfaces';
 import { pageInfo } from '@/helpers/pagination';
 
-const isPharmacyKey = (key: unknown) => typeof key === 'string' && key.startsWith('/pharmacy');
-const isInventoryKey = (key: unknown) => typeof key === 'string' && key.startsWith('/inventory');
-
 export function usePrescriptions(filters: IPrescriptionFilters = {}, { enabled = true }: { enabled?: boolean } = {}) {
-  const { mutate } = useSWRConfig();
-  const url = enabled ? pharmacyService.buildListUrl(filters) : null;
-
-  const { data, error, isLoading } = useSWR<IPagination<IPrescription>>(url, { keepPreviousData: true });
-  const invalidate = () => mutate(isPharmacyKey);
-
-  const createPrescription = async (dto: ICreatePrescriptionDto) => {
-    const p = await pharmacyService.create(dto);
-    await invalidate();
-    return p;
-  };
-
-  const cancelPrescription = async (id: string, reason?: string) => {
-    const p = await pharmacyService.cancel(id, reason);
-    await invalidate();
-    return p;
-  };
-
-  const dispensePrescription = async (id: string, dto: IDispensePrescriptionDto) => {
-    const d = await pharmacyService.dispense(id, dto);
-    await Promise.all([invalidate(), mutate(isInventoryKey)]);
-    return d;
-  };
-
+  const list = usePagedList<IPrescription>(
+    enabled ? pharmacyService.buildListUrl(filters) : null,
+    filters.limit,
+    keyStartsWith('/pharmacy', '/inventory'),
+  );
   return {
-    prescriptions: data?.items ?? [],
-    total: data?.total ?? 0,
-    pagination: pageInfo(data, filters.limit),
-    isLoading,
-    error,
-    createPrescription,
-    cancelPrescription,
-    dispensePrescription,
+    prescriptions: list.items,
+    total: list.total,
+    pagination: list.pagination,
+    isLoading: list.isLoading,
+    error: list.error,
+    createPrescription: (dto: ICreatePrescriptionDto) => list.thenInvalidate(pharmacyService.create(dto)),
+    cancelPrescription: (id: string, reason?: string) => list.thenInvalidate(pharmacyService.cancel(id, reason)),
+    dispensePrescription: (id: string, dto: IDispensePrescriptionDto) =>
+      list.thenInvalidate(pharmacyService.dispense(id, dto)),
+    closeRemaining: (id: string, dto: ICloseRemainingDto) =>
+      list.thenInvalidate(pharmacyService.closeRemaining(id, dto)),
   };
 }
 

@@ -8,6 +8,7 @@ import useSWR from 'swr';
 import { Drawer, Dropdown } from '@/components';
 import Button from '@/components/buttons/button';
 import LabTestPicker from '@/components/consultation/lab-test-picker';
+import DataTable from '@/components/tables/data-table';
 import { ButtonVariantEnum, TriageCategoryEnum, VisitEndpointEnum, VisitTypeEnum } from '@/enum';
 import { extractErrorMessage } from '@/helpers/errors';
 import { labOrdersService } from '@/helpers/lab.service';
@@ -16,7 +17,7 @@ import servicesService from '@/helpers/services.service';
 import { useCheckIn } from '@/hooks';
 import type { IInsuranceVerification, IOption, IPagination, IService } from '@/interfaces';
 import type { IPatient } from '@/interfaces/patient.interface';
-import { formatFee, formatUGX } from '@/components/billing/billing-format';
+import { formatFee, formatUGX } from '@/helpers/format';
 import {
   buildVisitDto,
   CheckInReasonEnum,
@@ -206,38 +207,33 @@ function CheckInForm({ onClose, patient, onCheckedIn }: Omit<Props, 'open'>) {
         )}
 
         <div className="overflow-hidden rounded-xl border border-line">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-line bg-surface text-ink-muted">
-              <tr>
-                <th className="px-4 py-2 text-xs font-medium uppercase tracking-wide">Billed now</th>
-                <th className="px-4 py-2 text-right text-xs font-medium uppercase tracking-wide">Price</th>
+          <DataTable
+            dense
+            caption="Fees billed at check-in"
+            rows={lines}
+            rowKey={(line, i) => `${line.label}-${i}`}
+            empty={
+              <p className="px-4 py-3 text-xs text-ink-muted">
+                Nothing is billed yet. Tests and procedures are billed when they are ordered.
+              </p>
+            }
+            columns={[
+              { key: 'label', header: 'Billed now', className: 'text-ink', cell: (line) => line.label },
+              {
+                key: 'price',
+                header: 'Price',
+                align: 'right',
+                className: 'tabular-nums text-ink',
+                cell: (line) => (line.amount === null ? 'Not set' : formatFee(line.amount)),
+              },
+            ]}
+            footer={
+              <tr className="font-bold text-ink">
+                <td className="px-3 py-3">Total</td>
+                <td className="px-3 py-3 text-right tabular-nums">{formatUGX(totalOf(lines))}</td>
               </tr>
-            </thead>
-            <tbody>
-              {lines.length === 0 ? (
-                <tr>
-                  <td className="px-4 py-3 text-xs text-ink-muted" colSpan={2}>
-                    Nothing is billed yet. Tests and procedures are billed when they are ordered.
-                  </td>
-                </tr>
-              ) : (
-                lines.map((line, i) => (
-                  <tr key={`${line.label}-${i}`} className="border-b border-line last:border-0">
-                    <td className="px-4 py-2 text-ink">{line.label}</td>
-                    <td className="px-4 py-2 text-right tabular-nums text-ink">
-                      {line.amount === null ? 'Not set' : formatFee(line.amount)}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-          {lines.length > 0 && (
-            <div className="flex items-center justify-between border-t border-line px-4 py-3 text-sm font-bold text-ink">
-              <span>Total</span>
-              <span className="tabular-nums">{formatUGX(totalOf(lines))}</span>
-            </div>
-          )}
+            }
+          />
         </div>
         {unpriced && (
           <div className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">

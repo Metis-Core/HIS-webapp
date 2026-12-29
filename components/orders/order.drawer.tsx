@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Button, Drawer, Input } from '@/components';
 import { ButtonVariantEnum, OrderKindEnum, OrderStatusEnum } from '@/enum';
 import { extractErrorMessage } from '@/helpers/errors';
+import { formatTimestamp } from '@/helpers/format';
 import { useProcedureOrders } from '@/hooks';
 import type { IProcedureOrder, IUpdateOrderStatusDto } from '@/interfaces';
 import { CATEGORY_LABEL, isOpenOrder, KIND_LABEL, PRIORITY_LABEL } from './order-format';
@@ -97,7 +98,7 @@ export default function OrderDrawer({ order, onClose }: OrderDrawerProps) {
             {order.scheduledFor && (
               <div>
                 <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Scheduled for</dt>
-                <dd className="text-ink">{new Date(order.scheduledFor).toLocaleString('en-GB')}</dd>
+                <dd className="text-ink">{formatTimestamp(order.scheduledFor)}</dd>
               </div>
             )}
             {order.test?.preparation && isOpenOrder(order.status) && (

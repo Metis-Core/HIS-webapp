@@ -45,7 +45,8 @@ export interface IAuthContext extends IAuthState {
   /** False for an admin who hasn't chosen a role this session. */
   isRolePicked: boolean;
   viewAsRole: (role: UserRoleEnum | null) => void;
-  login: (dto: ILoginDto) => Promise<IUser>;
+  /** Signs in, then goes to `next` (a page on this site) or the role chooser; see helpers/next-path.ts. */
+  login: (dto: ILoginDto, next?: string | null) => Promise<IUser>;
   logout: (options?: { allDevices?: boolean }) => Promise<void>;
   refreshUser: () => Promise<IUser | undefined>;
 }

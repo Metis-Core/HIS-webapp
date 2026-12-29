@@ -4,10 +4,6 @@ import { FaSearch } from 'react-icons/fa';
 import { Input } from '@/components';
 import type { ILabDayRange } from '@/interfaces';
 
-export const TH = 'px-4 py-2.5 text-xs font-medium uppercase tracking-wide';
-export const TD = 'px-4 py-3';
-export const LINK = 'text-xs font-medium text-primary hover:text-primary-hover';
-
 export function SearchBox({
   value,
   placeholder,

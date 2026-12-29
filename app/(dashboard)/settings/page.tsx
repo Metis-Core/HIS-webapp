@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { toast } from 'sonner';
 import { FaBell, FaCog, FaKey, FaUser } from 'react-icons/fa';
 import { Button, EmptyState, Input, PageHeader, Pill, Tabs } from '@/components';
@@ -8,29 +8,28 @@ import { ButtonVariantEnum, PillVariantEnum } from '@/enum';
 import { useAuth } from '@/providers';
 import usersService from '@/helpers/users.service';
 import authService from '@/helpers/auth.service';
-import { extractErrorMessage } from '@/helpers/errors';
+import { formatDay } from '@/helpers/format';
 import { RoleGroups } from '@/helpers/role-groups';
+import { toastPromise } from '@/helpers/toast';
 import PasswordChecklist from '@/components/forms/password-checklist';
 import { isValidPassword } from '@/helpers/password-policy';
+import { savePopUpAlerts, type PopUpAlert } from '@/helpers/pop-up-alerts';
 import { usePasswordPolicy } from '@/hooks';
+import { usePopUpAlerts } from '@/hooks/notifications.hook';
 
 type TabId = 'profile' | 'security' | 'preferences';
 
-const NOTIFICATION_PREFS_KEY = 'his:notification-prefs';
-
-interface NotificationPrefs {
-  labResults: boolean;
-  prescriptions: boolean;
-  queueUpdates: boolean;
-  systemAlerts: boolean;
-}
-
-const defaultPrefs: NotificationPrefs = {
-  labResults: true,
-  prescriptions: true,
-  queueUpdates: true,
-  systemAlerts: true,
-};
+/** Each switch covers the notification types mapped to it in helpers/pop-up-alerts.ts. */
+const POP_UP_ROWS: { key: PopUpAlert; label: string; hint: string }[] = [
+  { key: 'labResults', label: 'Lab', hint: 'Results ready, and new or cancelled lab orders' },
+  { key: 'prescriptions', label: 'Prescriptions', hint: 'New prescriptions and dispensing updates' },
+  { key: 'queueUpdates', label: 'Patients and queue', hint: 'Check-ins and patients ready for you' },
+  {
+    key: 'systemAlerts',
+    label: 'Messages and system',
+    hint: 'Messages, stock alerts, password reset requests and other notices',
+  },
+];
 
 export default function SettingsPage() {
   const [tab, setTab] = useState<TabId>('profile');
@@ -38,7 +37,7 @@ export default function SettingsPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader description="Your profile, password, and notification preferences. Manage staff on the Users page." />
+      <PageHeader description="Your profile, password and pop-up alerts. Manage staff on the Users page." />
 
       <Tabs<TabId>
         tabs={[
@@ -91,21 +90,15 @@ function ProfileCard({ onSaved }: { onSaved: () => void }) {
   const submit = async () => {
     if (!canSubmit) return;
     setBusy(true);
-    try {
-      await toast
-        .promise(save(), {
-          loading: 'Saving profile…',
-          success: 'Profile updated',
-          error: (err: unknown) => extractErrorMessage(err, "Couldn't save — retry"),
-        })
-        .unwrap();
-      setValues((s) => ({ ...s, currentPassword: '' }));
-      onSaved();
-    } catch {
-      // The toast already shows the reason.
-    } finally {
-      setBusy(false);
-    }
+    const result = await toastPromise(save(), {
+      loading: 'Saving profile…',
+      success: 'Profile updated',
+      error: "Couldn't save — retry",
+    });
+    setBusy(false);
+    if (!result.ok) return;
+    setValues((s) => ({ ...s, currentPassword: '' }));
+    onSaved();
   };
 
   return (
@@ -155,13 +148,11 @@ function ProfileCard({ onSaved }: { onSaved: () => void }) {
         </div>
         <div>
           <p className="font-medium text-ink">Password last changed</p>
-          <p className="tabular-nums">
-            {user.passwordLastChangedAt ? new Date(user.passwordLastChangedAt).toLocaleDateString() : '—'}
-          </p>
+          <p className="tabular-nums">{user.passwordLastChangedAt ? formatDay(user.passwordLastChangedAt) : '—'}</p>
         </div>
         <div>
           <p className="font-medium text-ink">Member since</p>
-          <p className="tabular-nums">{new Date(user.createdAt).toLocaleDateString()}</p>
+          <p className="tabular-nums">{formatDay(user.createdAt)}</p>
         </div>
       </div>
 
@@ -196,20 +187,14 @@ function SecurityCard() {
       return;
     }
     setBusy(true);
-    try {
-      await toast
-        .promise(authService.changePassword(values.current, values.next), {
-          loading: 'Updating password…',
-          success: 'Password updated — other devices have been signed out',
-          error: (err: unknown) => extractErrorMessage(err, "Couldn't update — retry"),
-        })
-        .unwrap();
-      setValues({ current: '', next: '', confirm: '' });
-    } catch {
-      // The toast already shows the reason; keep the form filled so the user can correct it.
-    } finally {
-      setBusy(false);
-    }
+    const result = await toastPromise(authService.changePassword(values.current, values.next), {
+      loading: 'Updating password…',
+      success: 'Password updated — other devices have been signed out',
+      error: "Couldn't update — retry",
+    });
+    setBusy(false);
+    // On failure keep the form filled so the user can correct it.
+    if (result.ok) setValues({ current: '', next: '', confirm: '' });
   };
 
   return (
@@ -264,71 +249,61 @@ function SecurityCard() {
 }
 
 function PreferencesCard() {
-  const [prefs, setPrefs] = useState<NotificationPrefs>(defaultPrefs);
+  const alerts = usePopUpAlerts();
+  const idPrefix = useId();
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const raw = window.localStorage.getItem(NOTIFICATION_PREFS_KEY);
-    if (raw) {
-      try {
-        setPrefs({ ...defaultPrefs, ...(JSON.parse(raw) as NotificationPrefs) });
-      } catch {
-        setPrefs(defaultPrefs);
-      }
-    }
-  }, []);
-
-  const toggle = (key: keyof NotificationPrefs) => {
-    setPrefs((s) => {
-      const next = { ...s, [key]: !s[key] };
-      window.localStorage.setItem(NOTIFICATION_PREFS_KEY, JSON.stringify(next));
-      toast.success('Preference updated');
-      return next;
-    });
+  const toggle = ({ key, label }: (typeof POP_UP_ROWS)[number]) => {
+    const on = !alerts[key];
+    savePopUpAlerts({ ...alerts, [key]: on });
+    toast.success(`${label} pop-ups turned ${on ? 'on' : 'off'}`);
   };
-
-  const rows = useMemo(
-    () => [
-      { key: 'labResults' as const, label: 'Lab result notifications', hint: 'Notify me when lab results are ready' },
-      { key: 'prescriptions' as const, label: 'Prescription updates', hint: 'Notify on dispense and cancellations' },
-      { key: 'queueUpdates' as const, label: 'Queue updates', hint: 'When a patient advances in the queue' },
-      { key: 'systemAlerts' as const, label: 'System alerts', hint: 'Low stock, downtime, maintenance' },
-    ],
-    [],
-  );
 
   return (
     <section className="flex flex-col gap-4 rounded-lg border border-line bg-surface-raised p-5">
       <header>
-        <h2 className="text-sm font-semibold text-ink">Notification preferences</h2>
+        <h2 className="text-sm font-semibold text-ink">Pop-up alerts</h2>
         <p className="text-xs text-ink-muted">
-          Stored locally in this browser. Server-side channels are configured by administrators.
+          Choose which alerts pop up on screen. Everything still appears in the bell and the While you were away panel.
+          Critical alerts always pop up.
         </p>
       </header>
 
       <ul className="flex flex-col divide-y divide-line rounded-md border border-line">
-        {rows.map((r) => (
-          <li key={r.key} className="flex items-center justify-between gap-3 px-4 py-3">
-            <div>
-              <p className="text-sm font-medium text-ink">{r.label}</p>
-              <p className="text-xs text-ink-muted">{r.hint}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => toggle(r.key)}
-              aria-pressed={prefs[r.key]}
-              className={`inline-flex h-6 w-11 items-center rounded-full transition ${
-                prefs[r.key] ? 'bg-brand' : 'bg-line'
-              }`}
-            >
-              <span
-                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
-                  prefs[r.key] ? 'translate-x-5' : 'translate-x-0.5'
-                }`}
-              />
-            </button>
-          </li>
-        ))}
+        {POP_UP_ROWS.map((row) => {
+          const on = alerts[row.key];
+          return (
+            <li key={row.key} className="flex items-center justify-between gap-3 px-4 py-3">
+              <div>
+                <p id={`${idPrefix}-${row.key}`} className="text-sm font-medium text-ink">
+                  {row.label}
+                </p>
+                <p id={`${idPrefix}-${row.key}-hint`} className="text-xs text-ink-muted">
+                  {row.hint}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span aria-hidden className="w-6 text-right text-xs text-ink-muted">
+                  {on ? 'On' : 'Off'}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={on}
+                  aria-labelledby={`${idPrefix}-${row.key}`}
+                  aria-describedby={`${idPrefix}-${row.key}-hint`}
+                  onClick={() => toggle(row)}
+                  className={`inline-flex h-6 w-11 items-center rounded-full transition ${on ? 'bg-brand' : 'bg-line'}`}
+                >
+                  <span
+                    className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                      on ? 'translate-x-5' : 'translate-x-0.5'
+                    }`}
+                  />
+                </button>
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

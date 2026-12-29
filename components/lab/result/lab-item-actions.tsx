@@ -2,6 +2,7 @@
 
 import { Button } from '@/components';
 import { ButtonVariantEnum, LabOrderItemStatusEnum as S } from '@/enum';
+import { useConfirm } from '@/providers/confirm.provider';
 
 interface LabItemActionsProps {
   status: S;
@@ -13,8 +14,16 @@ interface LabItemActionsProps {
 
 /** Bench steps the API allows from the current status (C1 collect, H-10 verify/amend). */
 export default function LabItemActions({ status, busy, onMove, onVerify, onAmend }: LabItemActionsProps) {
-  const cancel = () => {
-    if (confirm('Cancel this test? It cannot be resulted afterwards.')) onMove(S.CANCELLED);
+  const confirm = useConfirm();
+  const cancel = async () => {
+    const confirmed = await confirm({
+      title: 'Cancel this test?',
+      message: 'It cannot be resulted afterwards.',
+      confirmLabel: 'Cancel test',
+      cancelLabel: 'Keep test',
+      danger: true,
+    });
+    if (confirmed) onMove(S.CANCELLED);
   };
   const open = status !== S.VERIFIED && status !== S.CANCELLED;
   return (

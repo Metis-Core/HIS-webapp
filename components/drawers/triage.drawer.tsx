@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button, Drawer, Dropdown, Input } from '@/components';
 import {
@@ -14,9 +14,12 @@ import type { ICreateTriageDto, IOption, IPatient, ITriage, IUpdateTriageDto } f
 import { usePatient } from '@/hooks';
 import PatientSearchSelect from '@/components/queue/patient-search-select';
 
+const ACUITY_REQUIRED = 'Choose the acuity';
+
+// Acuity starts empty so a nurse always chooses it rather than accepting a default.
 const emptyValues = {
   patientId: '',
-  acuity: TriageAcuityEnum.LEVEL_3,
+  acuity: '' as TriageAcuityEnum | '',
   status: TriageStatusEnum.COMPLETED,
   chiefComplaint: '',
   consciousness: ConsciousnessLevelEnum.ALERT,
@@ -42,7 +45,8 @@ interface TriageDrawerProps {
   prefillPatientId?: string;
   prefillVisitId?: string;
   onClose: () => void;
-  onSave: (payload: ICreateTriageDto | IUpdateTriageDto, id?: string) => Promise<void>;
+  /** Resolves true once saved; the drawer stays open after a failure so nothing typed is lost. */
+  onSave: (payload: ICreateTriageDto | IUpdateTriageDto, id?: string) => Promise<boolean>;
 }
 
 const acuityOptions: IOption[] = Object.values(TriageAcuityEnum).map((v) => ({
@@ -72,6 +76,9 @@ export default function TriageDrawer({
   const open = mode !== null;
   const isEdit = mode === ModalDrawerModeEnum.EDIT;
   const [values, setValues] = useState<FormState>(emptyValues);
+  const [triedToSave, setTriedToSave] = useState(false);
+  const acuityField = useRef<HTMLDivElement>(null);
+  const acuityError = triedToSave && !values.acuity ? ACUITY_REQUIRED : undefined;
   const [busy, setBusy] = useState(false);
 
   // Patients are found by server-side search; a prefilled id without its record is fetched once.
@@ -112,17 +119,26 @@ export default function TriageDrawer({
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setValues((s) => ({ ...s, [key]: value }));
 
+  const close = () => {
+    setTriedToSave(false);
+    onClose();
+  };
+
   const submit = async () => {
+    const { acuity } = values;
+    setTriedToSave(true);
+    if (!acuity) acuityField.current?.querySelector('input')?.focus();
     if (!values.patientId || !values.chiefComplaint.trim()) {
       toast.error('Patient and chief complaint are required');
       return;
     }
+    if (!acuity) return;
     setBusy(true);
     try {
       const payload: ICreateTriageDto | IUpdateTriageDto = {
         patientId: values.patientId,
         visitId: prefillVisitId,
-        acuity: values.acuity,
+        acuity,
         status: values.status,
         chiefComplaint: values.chiefComplaint.trim(),
         consciousness: values.consciousness,
@@ -138,15 +154,14 @@ export default function TriageDrawer({
         allergiesNoted: values.allergiesNoted.trim() || undefined,
         assessmentNotes: values.assessmentNotes.trim() || undefined,
       };
-      await onSave(payload, triage?.id);
-      onClose();
+      if (await onSave(payload, triage?.id)) close();
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <Drawer open={open} onClose={onClose} title={isEdit ? 'Edit triage' : 'New triage'} width="w-[820px]">
+    <Drawer open={open} onClose={close} title={isEdit ? 'Edit triage' : 'New triage'} width="w-[820px]">
       <form
         className="flex flex-col gap-4"
         onSubmit={(e) => {
@@ -163,12 +178,16 @@ export default function TriageDrawer({
             }}
             isDisabled={isEdit}
           />
-          <Dropdown
-            label="Acuity"
-            options={acuityOptions}
-            value={acuityOptions.find((o) => o.value === values.acuity) ?? null}
-            onChange={(o) => set('acuity', (o as IOption).value as TriageAcuityEnum)}
-          />
+          <div ref={acuityField}>
+            <Dropdown
+              label="Acuity"
+              placeholder="Choose…"
+              options={acuityOptions}
+              value={acuityOptions.find((o) => o.value === values.acuity) ?? null}
+              onChange={(o) => set('acuity', (o as IOption).value as TriageAcuityEnum)}
+              error={acuityError}
+            />
+          </div>
         </div>
 
         <Input
@@ -278,7 +297,7 @@ export default function TriageDrawer({
         )}
 
         <div className="mt-2 flex justify-end gap-2">
-          <Button type="button" variant={ButtonVariantEnum.GHOST} onClick={onClose}>
+          <Button type="button" variant={ButtonVariantEnum.GHOST} onClick={close}>
             Cancel
           </Button>
           <Button type="submit" variant={ButtonVariantEnum.PRIMARY} loading={busy}>

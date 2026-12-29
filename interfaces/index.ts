@@ -27,6 +27,7 @@ export * from './message.interface';
 export * from './availability.interface';
 export * from './ledger.interface';
 export * from './analytics.interface';
+export * from './price-list.interface';
 
 export interface IOption {
   label: string;
@@ -145,6 +146,7 @@ export interface IPatientDrawerProps {
   mode: ModalDrawerModeEnum | null;
   patient: IPatient | null;
   onClose: () => void;
-  onSave: (values: PatientFormValues) => Promise<void> | void;
+  /** Resolves true when the patient was saved; the form keeps what was typed otherwise. */
+  onSave: (values: PatientFormValues) => Promise<boolean>;
   onEdit: (patient: IPatient) => void;
 }

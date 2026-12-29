@@ -2,6 +2,8 @@ export enum NotificationEndpointEnum {
   BASE = '/notifications',
   ME = '/notifications/me',
   UNREAD_COUNT = '/notifications/me/unread-count',
+  SUMMARY = '/notifications/me/summary',
+  READ = '/notifications/me/read',
   READ_ALL = '/notifications/me/read-all',
 }
 
