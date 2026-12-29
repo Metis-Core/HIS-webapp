@@ -117,6 +117,7 @@ const guide: TrainingGuide = {
           title: 'Type the new unit price',
           detail:
             "Type the price for one unit in **Unit price (UGX)**. Below the lowest allowed you see **Can't go below** and the amount, and **Save price** stays grey. A valid price shows the **New line total** and the discount in brackets.",
+          capture: [{ fill: '25000', label: 'Unit price (UGX)' }],
         },
         {
           title: 'Give the reason',
@@ -132,11 +133,7 @@ const guide: TrainingGuide = {
             'Click **Save price**. You see **Price adjusted**. The line now shows the new amount with a tag such as **16.7% off 30,000**, the reason and your username, and the totals and balance update.',
           shot: true,
           highlight: 'Approved hardship discount',
-          capture: [
-            { fill: '25000', label: 'Unit price (UGX)' },
-            { click: 'Save price', role: 'button' },
-            { waitFor: 'Price adjusted' },
-          ],
+          capture: [{ click: 'Save price', role: 'button' }, { waitFor: 'Price adjusted' }],
         },
         {
           title: 'Know what the PDF shows',

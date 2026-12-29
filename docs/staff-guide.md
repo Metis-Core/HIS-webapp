@@ -5,6 +5,13 @@ One page per role. Everything below is how the system behaves after Sprints 1 to
 ## Everyone
 
 - **Messages.** The Messages link in the side bar lets you talk to any colleague. Use **New** to find someone. **New** also lists teams (Reception, Nurses, Doctors, Laboratory, Pharmacy, Accounts, Administration): a message to a team reaches everyone on duty in it, and anyone there can read it and reply to the team or privately to the sender. Doctors and nurses also have **Message Laboratory** or **Message Pharmacy** on the lab, imaging and prescription tabs, and **Message a team about this visit** on the visit page, which links the message to the patient. A badge shows unread messages, and the person you write to also gets a notification that opens the conversation. On a patient's visit page, **Message Dr ... about this patient** starts a message linked to that visit.
+- **While you were away.** When you sign in with anything unread, a panel opens by itself, once per sign-in (after the welcome tour for new staff). Reloading the page does not open it again. The bell opens it at any time.
+  - **Needs your attention** lists critical and high-priority items first, marked Critical or High. **Open** takes you to the patient or page and marks it read; **Got it** marks it read without leaving.
+  - **Messages** lists conversations with unread messages. Click one to open it.
+  - **Updates** groups everything else by area (lab, billing and so on), with the latest item and how many there are. Clicking a row opens the latest item and marks that area's updates read. Urgent items stay until you deal with them.
+  - **Mark all as read** clears notifications (not messages). **See all notifications** opens the full list.
+- **Reminders.** While urgent items are unread, a reminder such as "2 urgent items still need you" appears every 15 minutes with a **Review** button. It stays until you close it and goes away once nothing urgent is left.
+- **Counts.** The bell shows how many notifications are unread; it turns red while something urgent is unread. Side bar items show a count of what is waiting there (a dot when the side bar is collapsed). Opening the page a notification is about marks it read, and reading a conversation clears its message notifications.
 - **Your status.** The chip in the top bar shows Available, Busy, On leave or Out of office. Click it to change.
   - Busy needs a length of time: 30 minutes, 1 hour, 2 hours or the rest of the day. You return to Available by yourself when it ends.
   - Leave and Out of office take a first and last day. Plan them ahead; you return automatically after the last day. Leave the last day empty to stay away until you mark yourself available.

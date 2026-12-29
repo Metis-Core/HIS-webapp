@@ -9,7 +9,7 @@ const keys = (text: string): CaptureAction[] => Array.from(text, (key) => ({ pre
 /** Picks a registered patient in the "Check in a registered patient" card and opens Check in. */
 const openCheckIn = (search: string, patient: string): CaptureAction[] => [
   { click: 'Triage & check-in', role: 'button' },
-  { click: 'Search name, MRN, phone or national ID' },
+  { click: 'Patient', role: 'combobox', exact: true },
   ...keys(search),
   { click: patient, role: 'option' },
   { click: 'Check in', role: 'button', exact: true },
@@ -196,7 +196,7 @@ const guide: TrainingGuide = {
           shot: true,
           highlight: 'Sarah Nakato',
           capture: [
-            { click: 'Search name, MRN, phone or national ID' },
+            { click: 'Patient', role: 'combobox', exact: true },
             ...keys('Nakato'),
             { click: 'Sarah Nakato', role: 'option' },
           ],

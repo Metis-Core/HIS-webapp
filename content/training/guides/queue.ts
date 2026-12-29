@@ -217,7 +217,7 @@ const guide: TrainingGuide = {
           detail: 'Open **Colour** and choose **Red — immediate**, **Yellow — urgent** or **Green — can wait**.',
           shot: true,
           highlight: 'Red — immediate',
-          capture: [{ click: 'Green — can wait' }, { click: 'Red — immediate', role: 'option' }],
+          capture: [{ choose: 'Red — immediate', label: 'Colour' }],
         },
         {
           title: 'Give a short reason',

@@ -10,11 +10,16 @@ export default function Input({ label, error, className = '', id, required, ...p
       {label && (
         <label htmlFor={inputId} className="text-xs font-medium text-ink-muted">
           {label}
-          {required && <span className="ml-0.5 text-critical">*</span>}
+          {required && (
+            <span aria-hidden className="ml-0.5 text-critical">
+              *
+            </span>
+          )}
         </label>
       )}
       <input
         id={inputId}
+        aria-required={required || undefined}
         className={`w-full rounded-lg border bg-surface-raised px-3 py-2 text-sm text-ink placeholder:text-ink-muted/70 outline-none transition focus:border-brand focus:ring-1 focus:ring-brand ${
           error ? 'border-critical focus:border-critical focus:ring-critical' : 'border-line'
         } ${className}`}

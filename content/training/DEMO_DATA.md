@@ -36,6 +36,7 @@ Made-up patients, each left at a known stage so every lesson has something to wo
 | Ruth Atim       | F, 61    | Visit finished, invoice unpaid                                                  |
 | Aisha Nansubuga | F, 26    | Antenatal visit checked in                                                      |
 | Esther Achieng  | F, 41    | Earlier visit completed, with history                                           |
+| Brian Waiswa    | M, 33    | Sent to the lab by reception as a walk-in, no tests ordered yet                 |
 
 Also: demo.nurse has leave planned next week, staff have exchanged a few messages, and demo.doctor has unread
 notifications including one critical lab result.

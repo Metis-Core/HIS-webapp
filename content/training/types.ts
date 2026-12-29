@@ -11,7 +11,7 @@ export type CaptureAction =
   | { goto: string }
   | {
       click: string;
-      role?: 'button' | 'link' | 'tab' | 'radio' | 'checkbox' | 'menuitem' | 'option' | 'row' | 'cell';
+      role?: 'button' | 'link' | 'tab' | 'radio' | 'checkbox' | 'combobox' | 'menuitem' | 'option' | 'row' | 'cell';
       exact?: boolean;
       nth?: number;
     }

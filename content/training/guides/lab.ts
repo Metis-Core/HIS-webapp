@@ -131,7 +131,7 @@ const guide: TrainingGuide = {
             'You will see **Result saved**. The card now shows a table of value, unit, reference and **Flag**: H or L for high or low, HH or LL for a critical value. The status becomes **Result Ready**. Spotted a typing error? Click **Edit result before verifying**. A critical value should be verified and reported straight away (see the next lesson).',
           shot: true,
           highlight: 'Edit result before verifying',
-          capture: [{ click: 'Save result', role: 'button', nth: 0 }, { waitFor: 'Result saved' }],
+          capture: [{ click: 'Save result', role: 'button', nth: 1 }, { waitFor: 'Result saved' }],
         },
         {
           title: 'Pass it on for verification',
@@ -249,8 +249,8 @@ const guide: TrainingGuide = {
           shot: true,
           highlight: 'Patient',
           capture: [
-            { fill: 'Ssempala', label: 'Patient' },
-            { click: 'Joseph Ssempala', role: 'option' },
+            { fill: 'Waiswa', label: 'Patient' },
+            { click: 'Brian Waiswa', role: 'option' },
           ],
         },
         {

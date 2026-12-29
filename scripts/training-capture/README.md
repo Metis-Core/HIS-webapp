@@ -26,7 +26,8 @@ screenshots of a real database would expose patient information.
 
 ```bash
 # 1. Demo API on 8100
-cd HIS-api && npm run build && DB_NAME=metishis_demo PORT=8100 CORS_ORIGINS=http://localhost:4100 node dist/src/main
+# (every lesson signs in afresh, so lift the 5-sign-ins-a-minute limit for this local demo API only)
+cd HIS-api && npm run build && DB_NAME=metishis_demo PORT=8100 CORS_ORIGINS=http://localhost:4100 THROTTLE_AUTH_LIMIT=1000 node dist/src/main
 
 # 2. Demo patients at their stages (skips when already seeded)
 cd HIS-webapp && npm run training:seed

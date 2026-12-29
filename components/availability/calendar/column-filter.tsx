@@ -23,12 +23,22 @@ interface ColumnFilterProps {
 }
 
 const PANEL_WIDTH = 272;
+const EDGE = 8;
+/** Room for the search box, a few options and the footer; with less below the button the panel opens above it. */
+const PANEL_MIN_HEIGHT = 220;
+
+interface PanelPlacement {
+  top?: number;
+  bottom?: number;
+  left: number;
+  maxHeight: number;
+}
 
 /** Spreadsheet-style column filter: search, tick the values to show, select all or clear. */
 export default function ColumnFilter({ label, options, selected, onChange, onSearch, buttonLabel }: ColumnFilterProps) {
   const [open, setOpen] = useState(false);
   const [term, setTerm] = useState('');
-  const [position, setPosition] = useState({ top: 0, left: 0 });
+  const [position, setPosition] = useState<PanelPlacement>({ top: 0, left: 0, maxHeight: 400 });
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const panelId = useId();
@@ -36,9 +46,13 @@ export default function ColumnFilter({ label, options, selected, onChange, onSea
   const place = useCallback(() => {
     const rect = trigger.current?.getBoundingClientRect();
     if (!rect) return;
+    const below = window.innerHeight - rect.bottom - EDGE;
+    const above = rect.top - EDGE;
+    const openUp = below < PANEL_MIN_HEIGHT && above > below;
     setPosition({
-      top: rect.bottom + 4,
-      left: Math.max(8, Math.min(rect.left, window.innerWidth - PANEL_WIDTH - 8)),
+      ...(openUp ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
+      left: Math.max(EDGE, Math.min(rect.left, window.innerWidth - PANEL_WIDTH - EDGE)),
+      maxHeight: Math.max(160, (openUp ? above : below) - 4),
     });
   }, []);
 
@@ -125,8 +139,8 @@ export default function ColumnFilter({ label, options, selected, onChange, onSea
             id={panelId}
             role="dialog"
             aria-label={`Filter ${label}`}
-            style={{ top: position.top, left: position.left, width: PANEL_WIDTH }}
-            className="fixed z-50 flex flex-col gap-2 rounded-lg border border-line bg-surface-raised p-3 text-sm normal-case tracking-normal text-ink shadow-lg"
+            style={{ ...position, width: PANEL_WIDTH }}
+            className="fixed z-50 flex flex-col gap-2 overflow-y-auto rounded-lg border border-line bg-surface-raised p-3 text-sm normal-case tracking-normal text-ink shadow-lg"
           >
             <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Filter {label.toLowerCase()}</p>
             <input
@@ -150,7 +164,7 @@ export default function ColumnFilter({ label, options, selected, onChange, onSea
               />
               Select all{query ? ' matches' : ''}
             </label>
-            <ul className="max-h-60 overflow-y-auto">
+            <ul className="max-h-60 min-h-0 overflow-y-auto">
               {visible.map((option) => (
                 <li key={option.value}>
                   <label className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 hover:bg-surface">

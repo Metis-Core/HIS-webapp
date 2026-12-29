@@ -54,11 +54,33 @@ async function settle(page: Page) {
 }
 
 async function signIn(page: Page, account: DemoAccount) {
-  await page.goto(`${WEB_URL}/auth`, { waitUntil: 'domcontentloaded' });
-  await page.getByLabel('Username or email', { exact: true }).fill(DEMO_USERNAMES[account]);
-  await page.getByLabel('Password', { exact: true }).fill(DEMO_PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.waitForURL((url) => !url.pathname.startsWith('/auth'), { timeout: 30_000 });
+  for (let attempt = 1; ; attempt += 1) {
+    await page.goto(`${WEB_URL}/auth`, { waitUntil: 'domcontentloaded' });
+    await page.getByLabel(/^Username or email\*?$/).fill(DEMO_USERNAMES[account]);
+    await page.getByLabel(/^Password\*?$/).fill(DEMO_PASSWORD);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    const outcome = await Promise.race([
+      page
+        .waitForURL((url) => !url.pathname.startsWith('/auth'), { timeout: 30_000 })
+        .then(
+          () => 'signed-in' as const,
+          () => 'timed-out' as const,
+        ),
+      page
+        .getByText('Too many attempts')
+        .waitFor({ timeout: 30_000 })
+        .then(
+          () => 'throttled' as const,
+          () => 'timed-out' as const,
+        ),
+    ]);
+    if (outcome === 'signed-in') break;
+    if (outcome === 'timed-out') throw new Error(`sign-in as ${DEMO_USERNAMES[account]} did not finish`);
+    if (attempt === 2) {
+      throw new Error('sign-in is rate limited: start the demo API with THROTTLE_AUTH_LIMIT=1000 (see README)');
+    }
+    await page.waitForTimeout(61_000);
+  }
   if (account === 'admin') {
     await page.evaluate(() => window.sessionStorage.setItem('metis.viewAsRole', 'admin'));
   }
@@ -71,15 +93,21 @@ async function firstVisible(candidates: Locator[]): Promise<Locator> {
   return candidates[candidates.length - 1];
 }
 
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Exact names still match the side bar's count bubble after them, e.g. "Patients 3 unread notifications". */
+const exactName = (text: string) => new RegExp(`^${escapeRegExp(text)}(\\s+\\d+\\s+unread\\s+[a-z]+)?$`);
+
 async function locateClick(page: Page, action: Extract<CaptureAction, { click: string }>): Promise<Locator> {
   const exact = action.exact ?? false;
+  const name = exact ? exactName(action.click) : action.click;
   const located = action.role
-    ? page.getByRole(action.role, { name: action.click, exact })
+    ? page.getByRole(action.role, { name })
     : await firstVisible([
-        page.getByRole('button', { name: action.click, exact }),
-        page.getByRole('link', { name: action.click, exact }),
-        page.getByRole('tab', { name: action.click, exact }),
-        page.getByRole('radio', { name: action.click, exact }),
+        page.getByRole('button', { name }),
+        page.getByRole('link', { name }),
+        page.getByRole('tab', { name }),
+        page.getByRole('radio', { name }),
         page.getByText(action.click, { exact }),
       ]);
   return action.nth === undefined ? located.first() : located.nth(action.nth);
@@ -91,7 +119,10 @@ async function perform(page: Page, action: CaptureAction) {
   } else if ('click' in action) {
     await (await locateClick(page, action)).click({ timeout: ACTION_TIMEOUT });
   } else if ('choose' in action) {
-    await page.getByLabel(action.label, { exact: false }).first().click({ timeout: ACTION_TIMEOUT });
+    const combobox = page.getByRole('combobox', { name: action.label, exact: true });
+    const field =
+      (await combobox.count()) > 0 ? combobox.first() : page.getByLabel(action.label, { exact: false }).first();
+    await field.click({ timeout: ACTION_TIMEOUT });
     await page.getByRole('option', { name: action.choose }).first().click({ timeout: ACTION_TIMEOUT });
   } else if ('fill' in action && 'label' in action) {
     await page.getByLabel(action.label, { exact: false }).first().fill(action.fill, { timeout: ACTION_TIMEOUT });
@@ -215,6 +246,7 @@ async function captureLesson(
     }
   } catch (error) {
     outcome.failure = `before the first step: ${(error as Error).message.split('\n')[0]}`;
+    await page.screenshot({ path: join(FAILURES, `${guide.slug}-${lesson.slug}-start.png`) }).catch(() => undefined);
   } finally {
     const video = page.video();
     await context.close();
@@ -246,12 +278,11 @@ async function main() {
   const videoDir = await mkdtemp(join(tmpdir(), 'training-video-'));
   const outcomes: Outcome[] = [];
   for (const guide of TRAINING_GUIDES) {
-    let coverTaken = false;
+    const coverLesson = guide.lessons.find((lesson) => lesson.captureAs);
     for (const lesson of guide.lessons) {
       if (!lesson.captureAs || !wanted(guide.slug, lesson.slug)) continue;
       process.stdout.write(`• ${guide.slug}/${lesson.slug} … `);
-      const outcome = await captureLesson(guide, lesson, !coverTaken, videoDir);
-      coverTaken = true;
+      const outcome = await captureLesson(guide, lesson, lesson === coverLesson, videoDir);
       outcomes.push(outcome);
       console.log(
         outcome.failure

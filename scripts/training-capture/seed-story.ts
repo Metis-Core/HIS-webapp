@@ -80,6 +80,7 @@ const PATIENTS = [
   { firstName: 'Ruth', lastName: 'Atim', gender: 'female', dateOfBirth: '1965-04-25', phone: '+256 700 000 108' },
   { firstName: 'Aisha', lastName: 'Nansubuga', gender: 'female', dateOfBirth: '2000-08-03', phone: '+256 700 000 109' },
   { firstName: 'Esther', lastName: 'Achieng', gender: 'female', dateOfBirth: '1985-12-15', phone: '+256 700 000 110' },
+  { firstName: 'Brian', lastName: 'Waiswa', gender: 'male', dateOfBirth: '1993-06-21', phone: '+256 700 000 111' },
 ] as const;
 
 type PatientName = `${(typeof PATIENTS)[number]['firstName']} ${(typeof PATIENTS)[number]['lastName']}`;
@@ -295,6 +296,9 @@ async function main() {
   });
   await step('Aisha Nansubuga in for an antenatal visit', () =>
     reception.post('/visits/service', { patientId: ids['Aisha Nansubuga'], service: 'antenatal' }),
+  );
+  await step('Brian Waiswa sent to the lab as a walk-in', () =>
+    reception.post('/visits/lab-only', { patientId: ids['Brian Waiswa'] }),
   );
   await step('Esther Achieng with a past visit, paid', async () => {
     const { visit, consultation } = await throughDoctor('Esther Achieng', 'Back pain after lifting');

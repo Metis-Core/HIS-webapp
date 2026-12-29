@@ -192,7 +192,7 @@ export default function InvoiceDrawer({ invoiceId, onClose, canVoid }: InvoiceDr
 
           {details.balance > 0 && (
             <RecordPaymentForm
-              key={`${invoice.id}-${details.paid}`}
+              key={`${invoice.id}-${details.paid}-${details.balance}`}
               invoiceId={invoice.id}
               balance={details.balance}
               onRecorded={openReceipt}
