@@ -33,7 +33,7 @@ cd HIS-api && npm run build && DB_NAME=metishis_demo PORT=8100 CORS_ORIGINS=http
 cd HIS-webapp && npm run training:seed
 
 # 3. Demo web app on 4100, talking to the demo API
-ENVIRONMENT=demo API_UPSTREAM=http://localhost:8100 npx next build && npx next start -p 4100
+NEXT_PUBLIC_API_URL=http://localhost:8100 npx next build && npx next start -p 4100
 
 # 4. Capture everything, or only some guides/lessons
 npm run training:capture
