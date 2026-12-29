@@ -26,8 +26,33 @@ export interface IClinicRecord extends IBaseEntity {
   kind: ClinicRecordKindEnum;
   data: ILabResultData;
   flags: ILabResultFlags | null;
+  recordedById: string;
   recordedBy?: Pick<IUser, 'id' | 'username'>;
   patient?: IPatient;
+  /** Set once the record has been changed; the earlier versions are its revisions. */
+  amendedAt?: string | null;
+  amendedById?: string | null;
+  amendedBy?: Pick<IUser, 'id' | 'username'> | null;
+}
+
+/** The record as it was before one change, with who changed it and why. */
+export interface IClinicRecordRevision extends IBaseEntity {
+  recordId: string;
+  data: ILabResultData;
+  flags: ILabResultFlags | null;
+  reason: string;
+  editedById: string;
+  editedBy?: Pick<IUser, 'id' | 'username'> | null;
+}
+
+export interface IClinicRecordDetails extends IClinicRecord {
+  /** Newest first. */
+  revisions: IClinicRecordRevision[];
+}
+
+export interface IAmendClinicRecordDto {
+  data: ILabResultData;
+  reason: string;
 }
 
 export interface ICreateClinicRecordDto {

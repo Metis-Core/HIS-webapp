@@ -40,6 +40,10 @@ class VisitsService extends CrudService<IVisitRecord, ICreateVisitDto, IUpdateVi
     return Array.isArray(data) ? data : data.data;
   }
 
+  buildActiveVisitUrl(patientId: string): string {
+    return `${VisitEndpointEnum.BASE}/active/${patientId}`;
+  }
+
   buildVisitQueueUrl(visitId: string): string {
     return `${VisitEndpointEnum.QUEUE_BY_VISIT}/${visitId}`;
   }

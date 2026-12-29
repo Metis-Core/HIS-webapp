@@ -15,6 +15,10 @@ export interface IPrescriptionItem extends IBaseEntity {
   dispensedQuantity: number;
   status: PrescriptionItemStatusEnum;
   instructions?: string | null;
+  /** Set when the pharmacy marked what was still due as won't be given. */
+  closedReason?: string | null;
+  closedAt?: string | null;
+  closedById?: string | null;
 }
 
 export interface IPrescription extends IBaseEntity {
@@ -65,6 +69,11 @@ export interface IDispensePrescriptionDto {
   storeId: string;
   notes?: string;
   items: IDispenseItemDto[];
+}
+
+/** Body for POST /pharmacy/prescriptions/:id/close-remaining. */
+export interface ICloseRemainingDto {
+  reason: string;
 }
 
 export interface IDispenseItem extends IBaseEntity {

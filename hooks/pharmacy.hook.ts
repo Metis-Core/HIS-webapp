@@ -6,6 +6,7 @@ import { PharmacyEndpointEnum } from '@/enum';
 import pharmacyService from '@/helpers/pharmacy.service';
 import { asList } from './utils';
 import type {
+  ICloseRemainingDto,
   ICreatePrescriptionDto,
   IDispense,
   IDispensePrescriptionDto,
@@ -32,6 +33,8 @@ export function usePrescriptions(filters: IPrescriptionFilters = {}, { enabled =
     cancelPrescription: (id: string, reason?: string) => list.thenInvalidate(pharmacyService.cancel(id, reason)),
     dispensePrescription: (id: string, dto: IDispensePrescriptionDto) =>
       list.thenInvalidate(pharmacyService.dispense(id, dto)),
+    closeRemaining: (id: string, dto: ICloseRemainingDto) =>
+      list.thenInvalidate(pharmacyService.closeRemaining(id, dto)),
   };
 }
 

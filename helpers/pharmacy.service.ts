@@ -1,7 +1,9 @@
 import { api } from './axios';
 import { CrudService, buildQuery } from './crud.service';
+import { unwrapData } from './envelope';
 import { PharmacyEndpointEnum } from '@/enum';
 import type {
+  ICloseRemainingDto,
   ICreatePrescriptionDto,
   IDispense,
   IDispensePrescriptionDto,
@@ -38,6 +40,15 @@ class PharmacyService extends CrudService<
   async dispense(id: string, dto: IDispensePrescriptionDto): Promise<IDispense> {
     const { data } = await api.post<IDispense>(`${PharmacyEndpointEnum.PRESCRIPTIONS}/${id}/dispense`, dto);
     return data;
+  }
+
+  /** Marks everything still due as won't be given; the API answers in the standard envelope. */
+  async closeRemaining(id: string, dto: ICloseRemainingDto): Promise<IPrescription> {
+    const { data } = await api.post<IPrescription | { status: 'success'; data: IPrescription }>(
+      `${PharmacyEndpointEnum.PRESCRIPTIONS}/${id}/close-remaining`,
+      dto,
+    );
+    return unwrapData(data);
   }
 
   async listDispenses(id: string): Promise<IDispense[]> {

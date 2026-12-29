@@ -3,12 +3,13 @@
 import { useState } from 'react';
 import { FaBaby, FaPlus, FaSyringe } from 'react-icons/fa';
 import { Button, Pill } from '@/components';
-import LabResultTable from '@/components/lab/lab-result-table';
 import { ButtonVariantEnum, PillVariantEnum } from '@/enum';
 import { ClinicRecordKindEnum } from '@/enum/clinic.enum';
-import { useClinicRecords, useClinicTemplates } from '@/hooks';
+import { useClinicRecords } from '@/hooks';
 import type { IPatient } from '@/interfaces';
+import AmendedPill from './amended-pill';
 import ClinicRecordDrawer from './clinic-record.drawer';
+import ClinicRecordView from './clinic-record-view';
 import { KIND_LABEL, recordSummary } from './clinic-format';
 
 const KINDS = Object.values(ClinicRecordKindEnum);
@@ -16,7 +17,6 @@ const KINDS = Object.values(ClinicRecordKindEnum);
 /** Antenatal, delivery, postnatal and immunization records for a visit, with a button to add each. */
 export default function ClinicRecordsPanel({ patient, visitId }: { patient: IPatient; visitId: string }) {
   const { records } = useClinicRecords({ visitId, limit: 50 });
-  const templates = useClinicTemplates();
   const [adding, setAdding] = useState<ClinicRecordKindEnum | null>(null);
   const [open, setOpen] = useState<string | null>(null);
 
@@ -53,18 +53,12 @@ export default function ClinicRecordsPanel({ patient, visitId }: { patient: IPat
                     {KIND_LABEL[record.kind]}
                     <span className="text-xs font-normal text-ink-muted">{recordSummary(record)}</span>
                   </span>
-                  {flagged > 0 && <Pill variant={PillVariantEnum.WARNING}>{flagged} flagged</Pill>}
+                  <span className="flex shrink-0 items-center gap-2">
+                    {record.amendedAt && <AmendedPill />}
+                    {flagged > 0 && <Pill variant={PillVariantEnum.WARNING}>{flagged} flagged</Pill>}
+                  </span>
                 </button>
-                {open === record.id && templates && (
-                  <LabResultTable
-                    item={{
-                      resultData: record.data,
-                      resultFlags: record.flags,
-                      test: { resultSchema: templates.templates[record.kind] },
-                    }}
-                    patient={patient}
-                  />
-                )}
+                {open === record.id && <ClinicRecordView record={record} patient={patient} />}
               </li>
             );
           })}

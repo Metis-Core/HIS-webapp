@@ -5,6 +5,7 @@ import { keyStartsWith, useCrudList } from './use-crud-list';
 import { DepartmentEnum, VisitEndpointEnum } from '@/enum';
 import visitsService from '@/helpers/visits.service';
 import type {
+  IActiveVisit,
   IPagination,
   IQueueEntryRecord,
   IUpdateVisitDto,
@@ -45,6 +46,13 @@ export function useVisits(filters: IVisitFilters = {}) {
 export function useVisit(id: string | null | undefined) {
   const key = id ? `${VisitEndpointEnum.BASE}/${id}` : null;
   const { data, error, isLoading, mutate } = useSWR<IVisitRecord>(key);
+  return { visit: data, isLoading, error, mutate };
+}
+
+/** The patient's open visit: `undefined` while loading, `null` when they have none. */
+export function useActiveVisit(patientId: string | null | undefined) {
+  const key = patientId ? visitsService.buildActiveVisitUrl(patientId) : null;
+  const { data, error, isLoading, mutate } = useSWR<IActiveVisit | null>(key);
   return { visit: data, isLoading, error, mutate };
 }
 

@@ -48,6 +48,9 @@ export interface IVisitRecord extends IBaseEntity {
   queueEntries: IQueueEntryRecord[];
 }
 
+/** `GET /visits/active/:patientId`: the open visit's own fields, without its stages or people. */
+export type IActiveVisit = Omit<IVisitRecord, 'patient' | 'assignedDoctor' | 'queueEntries'>;
+
 export interface IInsuranceVerification {
   method: InsuranceVerificationMethodEnum;
   reference: string;
