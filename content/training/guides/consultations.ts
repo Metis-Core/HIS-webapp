@@ -49,7 +49,7 @@ const guide: TrainingGuide = {
         {
           title: 'Click Start for the top patient',
           detail:
-            'Click **Start** in the first row. The patient is called, the visit stage starts and a new encounter opens. You will see **Opening encounter…** and then **Encounter started**. Do not use **New consultation** for a patient on this list: a consultation started there is not linked to the visit, its charges or the next queues.',
+            'Click **Start** in the first row. The patient is called, the visit stage starts and a new encounter opens. You will see **Opening encounter…** and then **Encounter started**. For a patient who is not on your list, **New consultation** works too: under the patient it says which visit the consultation will join, or that a walk-in visit will be opened and the consultation fee billed.',
           shot: true,
           highlight: 'Start',
         },
@@ -386,7 +386,7 @@ const guide: TrainingGuide = {
       ],
       tips: [
         'Charges can be added only while the consultation is open; after signing, this tab is read-only.',
-        'A consultation started with **New consultation** instead of from the waiting list is not linked to a visit, so it cannot take charges.',
+        "A consultation started with **New consultation** joins the patient's open visit, or opens a walk-in visit if they have none, so it takes charges like any other.",
       ],
     },
     {

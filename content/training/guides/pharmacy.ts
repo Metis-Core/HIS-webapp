@@ -7,10 +7,11 @@ const guide: TrainingGuide = {
   slug: 'pharmacy',
   tagline: 'Dispense from a live queue, with stock taken off automatically.',
   summary:
-    "Pharmacy shows everyone waiting for medicines, with each patient's open prescriptions listed in the queue. One click dispenses everything still due from the pharmacy store, takes it off stock and moves the patient on once the visit's prescriptions are complete. Stock levels in units and packs are one tab away, and the team is warned when a medicine falls to its reorder level.",
+    "Pharmacy shows everyone waiting for medicines, with each patient's open prescriptions listed in the queue. **Dispense** opens a panel where you give all or part of each medicine from the pharmacy store; what is still due stays on the prescription for later, or is closed as **Won't be given** with a reason and comes off the bill if unpaid. Stock levels in units and packs are one tab away, and the team is warned when a medicine falls to its reorder level.",
   highlights: [
     "A live waiting queue showing every patient's open prescriptions.",
-    "One-click dispensing that takes the medicines off the pharmacy store's stock.",
+    'Give all or part of each medicine; what is still due is tracked on the prescription.',
+    "Close what won't be given, with a reason; it comes off the bill if unpaid.",
     'Patients leave the queue automatically when everything is dispensed.',
     'Stock shown in units and packs, with reorder levels and low-stock alerts.',
     'Doctors and nurses can see at a glance whether a prescription has been collected.',
@@ -28,7 +29,7 @@ const guide: TrainingGuide = {
         {
           title: 'Open Pharmacy',
           detail:
-            'Click **Pharmacy** in the side bar. The numbers at the top show **Waiting**, **Pending**, **Partial** and **Dispensed**. The page opens on the **Waiting** tab.',
+            'Click **Pharmacy** in the side bar. The numbers at the top show **Waiting**, **Pending**, **Partly dispensed** and **Dispensed**. The page opens on the **Waiting** tab.',
           shot: true,
           highlight: 'Waiting',
           capture: [{ waitFor: 'David Ochieng' }],
@@ -51,15 +52,15 @@ const guide: TrainingGuide = {
         {
           title: 'Check the prescription details',
           detail:
-            'Click **Pending** to see each open prescription with its **Items**, its **Progress** (units given out of units prescribed) and its **Status**. Click **Print** to print a prescription.',
+            'Click **Pending** to see each open prescription with its **Status** and each medicine with how much has been given, for example **0 of 15 given**. Click **Print** to print a prescription.',
           shot: true,
           highlight: 'Print',
-          capture: [{ click: 'Pending', role: 'button', exact: true }, { waitFor: 'Progress' }],
+          capture: [{ click: 'Pending', role: 'button', exact: true }, { waitFor: 'given' }],
         },
         {
           title: 'Dispense the medicines',
           detail:
-            "Click **Dispense** in the patient's row on **Waiting**, or on the prescription in **Pending**. Everything still due is given out in one step (see the next lesson).",
+            "Click **Dispense** in the patient's row on **Waiting**, or on the prescription in **Pending**. A panel opens where you choose how much of each medicine to give (see the next lesson).",
         },
         {
           title: 'Complete or skip the patient',
@@ -75,7 +76,7 @@ const guide: TrainingGuide = {
     {
       slug: 'dispense',
       title: 'Dispense a prescription',
-      goal: 'Hand over a prescription and take it off stock in one step.',
+      goal: 'Give all or part of a prescription and take it off stock.',
       roles: [PHARMACIST],
       minutes: 3,
       video: true,
@@ -97,37 +98,42 @@ const guide: TrainingGuide = {
         {
           title: 'Check the items',
           detail:
-            'Read the **Items** and the **Progress**: for example **0/21** means none of the 21 units has been given yet. Check each medicine, strength and quantity against the prescription. Click **Print** if you need it on paper.',
-        },
-        {
-          title: 'Count out the medicines',
-          detail:
-            'Quantities are single units, such as tablets, capsules or bottles: the same unit the store counts in.',
+            'Each medicine shows how much has been given so far, for example **Amoxicillin 500 mg Capsule · 0 of 15 given**. Check the medicine, strength and quantity against the prescription. Quantities are single units, such as tablets, capsules or bottles. Click **Print** if you need it on paper.',
         },
         {
           title: 'Click Dispense',
           detail:
-            'Click **Dispense** on the prescription. Everything still due is issued from the pharmacy store at once.',
+            "Click **Dispense** on the prescription. The **Dispense** panel opens with the patient's name and MRN.",
           shot: true,
-          highlight: 'Dispense',
+          highlight: 'Give now',
+          capture: [{ click: 'Dispense', role: 'button', exact: true }, { waitFor: 'Give now' }],
         },
         {
-          title: 'Check it is dispensed',
+          title: 'Choose how much to give',
           detail:
-            "You will see **Dispensing…** and then **Dispensed**, and the prescription leaves **Pending**. Click **All prescriptions** to see it marked **Dispensed** with full progress. The prescribing doctor is notified, and the store's stock goes down by the same amount.",
+            '**Store** starts on **Main pharmacy**. Each medicine shows **Prescribed**, **Already given**, **Still due** and **In stock**, and **Give now** starts at what is still due. To give part, lower **Give now**, for example to 10 capsules; type 0 to leave a medicine for later. A warning such as **Only 8 in stock** means the store cannot cover it.',
           shot: true,
-          highlight: 'All prescriptions',
-          capture: [
-            { click: 'Dispense', role: 'button', exact: true },
-            { waitFor: 'No prescriptions match your search' },
-            { click: 'All prescriptions', role: 'button' },
-            { waitFor: 'David Ochieng' },
-          ],
+          highlight: 'In stock',
+          capture: [{ fill: '10', label: 'Give now: Amoxicillin' }],
+        },
+        {
+          title: 'Add a note if it helps',
+          detail:
+            'Type in **Notes (optional)**, for example "Rest to collect on Friday", so colleagues know what was agreed with the patient.',
+          capture: [{ fill: 'Rest to collect on Friday', label: 'Notes (optional)' }],
+        },
+        {
+          title: 'Click Dispense',
+          detail:
+            "Click **Dispense**. You see **Dispensed**, or **Part dispensed — 5 still due** when something is left. The store's stock goes down by what you gave, and the prescribing doctor is notified. A part-given prescription shows **Partly dispensed** and, for each medicine, how much was given, for example **10 of 15 given**.",
+          shot: true,
+          highlight: 'of 15 given',
+          capture: [{ click: 'Dispense', role: 'button', exact: true }, { waitFor: 'still due' }],
         },
         {
           title: 'Let the patient move on',
           detail:
-            'If that was the last open prescription for the visit, the patient leaves **Waiting** by themselves and moves to their next stage. If not, check **Pending** for the rest.',
+            'When every prescription on the visit has been given in full, or the rest closed, the patient leaves **Waiting** and moves to their next stage. If they leave with something still due, click **Complete** on their **Waiting** row; the prescription stays in **Pending** for them to collect later.',
           shot: true,
           highlight: 'Waiting',
           capture: [{ click: 'Waiting', role: 'button' }],
@@ -135,11 +141,11 @@ const guide: TrainingGuide = {
         {
           title: 'Handle a failed dispense',
           detail:
-            'If a message says **Insufficient stock for** a medicine, nothing on that prescription was given. The message stays until you close it; see the lesson on short stock.',
+            'If a message says **Insufficient stock for** a medicine, nothing on that prescription was given. The message stays until you close it. Lower **Give now** to what is in stock, or see the next lesson.',
         },
       ],
       tips: [
-        'The button gives the full quantity still due, so dispense only when you are handing everything over.',
+        'Give only what you hand over: anything still due stays on the prescription for later.',
         'Only pharmacists and administrators see **Dispense**. Doctors and administrators can cancel a prescription.',
       ],
     },
@@ -186,42 +192,75 @@ const guide: TrainingGuide = {
     },
     {
       slug: 'short-stock',
-      title: 'When stock is short or a prescription is part-dispensed',
-      goal: 'Handle a prescription the pharmacy store cannot fill in full.',
+      title: "Give the rest, or close what won't be given",
+      goal: 'Finish a part-dispensed prescription, or close what is still due with a reason so it comes off the bill.',
       roles: [PHARMACIST],
       minutes: 3,
+      video: true,
+      captureAs: 'pharmacist',
+      captureStart: '/pharmacy',
       steps: [
         {
-          title: 'Read the message',
+          title: 'Find a part-dispensed prescription',
           detail:
-            "If **Dispense** shows **Insufficient stock for** a medicine, with the amounts available and requested, nothing on that prescription was given and no stock moved. When you dispense from **Waiting**, a patient's prescriptions are handled one after another, so check **Pending** to see which were done.",
+            'On **Pending**, a prescription that was partly given shows **Partly dispensed**, and each medicine shows how much was given, for example **10 of 15 given**.',
           shot: true,
-          highlight: 'Pending',
+          highlight: 'of 15 given',
+          capture: [
+            { click: 'Pending', role: 'button', exact: true },
+            { fill: 'Ochieng', placeholder: 'Search patient / MRN' },
+            { waitFor: 'of 15 given' },
+          ],
         },
         {
-          title: 'Check what is in stock',
+          title: 'Give the rest when the patient comes back',
           detail:
-            'Open **Medications** and search for the medicine to see **In stock**. Stock held in another store must be transferred to the pharmacy store in **Inventory** before you can dispense it.',
-        },
-        {
-          title: 'Agree a change with the prescriber',
-          detail:
-            'If no stock can be found, use **Messages** to ask the prescriber to change the medicine or the quantity. Only the prescriber or an administrator can cancel the prescription.',
-        },
-        {
-          title: 'Understand Partially Dispensed',
-          detail:
-            '**Partially Dispensed**, counted under **Partial** at the top, means part of the prescription was given earlier. **Progress** shows how much, for example **10/21**. **Dispense** gives the rest once the stock is there.',
+            'Click **Dispense the rest**. The panel opens with only what is still due. Check **In stock**, then click **Dispense**.',
           shot: true,
-          highlight: 'Partial',
+          highlight: 'Still due',
+          capture: [{ click: 'Dispense the rest', role: 'button' }, { waitFor: 'Give now' }],
         },
         {
-          title: 'Close the queue stage',
+          title: "Or close what won't be given",
           detail:
-            'If the patient leaves without the rest, click **Complete** on their **Waiting** row so the queue moves on. The prescription stays in **Pending** until it is dispensed or cancelled.',
+            "If the rest will not be given, for example the medicine is out of stock and the patient will buy it elsewhere, close the panel and click **Won't be given**.",
+          capture: [
+            { click: 'Close', role: 'button', exact: true },
+            { click: "Won't be given", role: 'button' },
+            { waitFor: 'Close what' },
+          ],
+        },
+        {
+          title: 'Give the reason',
+          detail:
+            '**Close what\'s still due?** lists each medicine with how much is still due. Type the **Reason**, for example "Out of stock; patient will buy elsewhere", then click **Won\'t be given**. **Keep it due** goes back without changing anything.',
+          shot: true,
+          highlight: 'Reason',
+          capture: [{ fill: 'Out of stock; patient will buy elsewhere', label: 'Reason' }],
+        },
+        {
+          title: 'Check the result',
+          detail:
+            'You see **Rest marked as not given**. The prescription is now **Dispensed**, and the medicine shows **Not given:** with your reason. If it had not been paid for, the part that was not given comes off the bill; what was given stays on it.',
+          shot: true,
+          highlight: 'Not given',
+          capture: [
+            { click: "Won't be given", role: 'button' },
+            { waitFor: 'Rest marked as not given' },
+            { click: 'All prescriptions', role: 'button' },
+            { waitFor: 'Not given' },
+          ],
+        },
+        {
+          title: 'When stock is short',
+          detail:
+            'If **Dispense** shows **Insufficient stock for** a medicine, nothing on that prescription was given and no stock moved. Open **Medications** to check **In stock**; stock in another store must be moved to the pharmacy store in **Inventory** first. If none can be found, give what you can, then close the rest or ask the prescriber in **Messages** to change the medicine.',
         },
       ],
-      tips: ['Tell the patient straight away when a medicine is out of stock, so they do not wait for nothing.'],
+      tips: [
+        'Tell the patient straight away when a medicine is out of stock, so they do not wait for nothing.',
+        'Doctors can still cancel a prescription. Medicine already given stays on the bill.',
+      ],
     },
     {
       slug: 'cancel-prescription',
@@ -277,24 +316,24 @@ const guide: TrainingGuide = {
             'Click **Pharmacy** in the side bar, then **All prescriptions**. It lists every prescription, newest first.',
           shot: true,
           highlight: 'All prescriptions',
-          capture: [{ click: 'All prescriptions', role: 'button' }, { waitFor: 'Progress' }],
+          capture: [{ click: 'All prescriptions', role: 'button' }, { waitFor: 'given' }],
         },
         {
           title: 'Search for the patient',
           detail: 'Type the name or MRN in **Search patient / MRN**.',
           shot: true,
-          highlight: 'Progress',
+          highlight: 'David Ochieng',
           capture: [{ fill: 'Ochieng', placeholder: 'Search patient / MRN' }, { waitFor: 'David Ochieng' }],
         },
         {
           title: 'Read the status',
           detail:
-            '**Pending** means nothing has been given yet, **Partially Dispensed** means part was given, **Dispensed** means everything was given and **Cancelled** means it was stopped. **Progress** shows units given out of units prescribed.',
+            '**Pending** means nothing has been given yet, **Partly dispensed** means part was given, **Dispensed** means it is finished and **Cancelled** means it was stopped. Each medicine shows units given out of units prescribed, for example **10 of 15 given**, and **Not given:** with the reason when the rest was closed.',
         },
         {
           title: 'Check from the consultation',
           detail:
-            "Doctors see the same on the consultation's **Prescriptions** tab, where each medicine shows, for example, **15/15 dispensed**.",
+            "Doctors see the same on the consultation's **Prescriptions** tab, where each medicine shows, for example, **10/15 dispensed**, or **Not given** when the rest was closed.",
         },
         {
           title: 'Print a copy',
@@ -313,7 +352,7 @@ const guide: TrainingGuide = {
     {
       question: 'Can I dispense part of a prescription?',
       answer:
-        'Not from this screen: Dispense always gives the full quantity still due on every line. A prescription marked Partially Dispensed had part given earlier, and Dispense gives the rest.',
+        "Yes. In the **Dispense** panel, lower **Give now** for a medicine, or type 0 to leave it for later. What is still due stays on the prescription: give it later with **Dispense the rest**, or click **Won't be given** and give a reason to close it. If it is unpaid, the part not given comes off the bill.",
     },
     {
       question: 'Who can cancel a prescription?',

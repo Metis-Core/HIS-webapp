@@ -10,10 +10,13 @@ import {
   dispenseOutcome,
   dispenseRequests,
   dueAfter,
+  dueItems,
   givenText,
+  hasStillDue,
   notGivenText,
   requestedByMedicine,
   stillDue,
+  stockWarning,
 } from './pharmacy-format';
 
 const item = (overrides: Partial<IPrescriptionItem> = {}) =>
@@ -62,9 +65,21 @@ describe('still due', () => {
     expect(notGivenText(amoxicillin)).toBeNull();
   });
 
-  it('labels the dispense action by how far the prescription has gone', () => {
-    expect(dispenseActionLabel(PrescriptionStatusEnum.PENDING)).toBe('Dispense');
-    expect(dispenseActionLabel(PrescriptionStatusEnum.PARTIALLY_DISPENSED)).toBe('Dispense the rest');
+  it('lists only the medicines with something left to hand over', () => {
+    const rx = prescription('rx1', [amoxicillin, paracetamol, given]);
+
+    expect(dueItems([rx]).map((i) => i.id)).toEqual(['pi1', 'pi2']);
+    expect(hasStillDue(rx)).toBe(true);
+    expect(hasStillDue(prescription('rx2', [given]))).toBe(false);
+  });
+
+  it('labels the dispense action by how far the prescriptions have gone', () => {
+    const pending = { status: PrescriptionStatusEnum.PENDING };
+    const partly = { status: PrescriptionStatusEnum.PARTIALLY_DISPENSED };
+
+    expect(dispenseActionLabel([pending])).toBe('Dispense');
+    expect(dispenseActionLabel([partly])).toBe('Dispense the rest');
+    expect(dispenseActionLabel([pending, partly])).toBe('Dispense the rest');
   });
 
   it('reads a part-given prescription as Partly dispensed', () => {
@@ -106,6 +121,18 @@ describe('quantities', () => {
     ]);
   });
 
+  it('sends nothing when every box is 0', () => {
+    expect(dispenseRequests([prescription('rx1', [amoxicillin, paracetamol])], { pi1: '0', pi2: '0' }, 's')).toEqual(
+      [],
+    );
+  });
+
+  it('never sends more than is still due', () => {
+    const [request] = dispenseRequests([prescription('rx1', [amoxicillin])], { pi1: '50' }, 'store-1');
+
+    expect(request.dto).toEqual({ storeId: 'store-1', items: [{ prescriptionItemId: 'pi1', quantity: 5 }] });
+  });
+
   it('says how much stays due after a part dispense', () => {
     const list = [prescription('rx1', [amoxicillin, paracetamol])];
 
@@ -122,14 +149,22 @@ describe('quantities', () => {
   });
 });
 
-describe('defaultDispenseStore', () => {
-  const main = { id: 'main', department: DepartmentEnum.MAIN_PHARMACY };
-  const ward = { id: 'ward', department: DepartmentEnum.INPATIENT_WARD };
+describe('stock', () => {
+  it('warns only when more is asked for than the store holds', () => {
+    expect(stockWarning(5, 8)).toBeNull();
+    expect(stockWarning(8, 8)).toBeNull();
+    expect(stockWarning(9, 8)).toBe('Only 8 in stock');
+    expect(stockWarning(1, 0)).toBe('None in stock');
+  });
 
-  it("prefers the user's department store, then the main pharmacy store, then the only store", () => {
-    expect(defaultDispenseStore([main, ward], DepartmentEnum.INPATIENT_WARD)).toBe('ward');
-    expect(defaultDispenseStore([main, ward], DepartmentEnum.ADMINISTRATION)).toBe('main');
-    expect(defaultDispenseStore([ward], null)).toBe('ward');
-    expect(defaultDispenseStore([ward, { id: 'lab', department: DepartmentEnum.MAIN_LABORATORY }], null)).toBe('');
+  it('starts on the main pharmacy store, else the only store, else asks', () => {
+    const main = { id: 'main', department: DepartmentEnum.MAIN_PHARMACY };
+    const ward = { id: 'ward', department: DepartmentEnum.INPATIENT_WARD };
+    const lab = { id: 'lab', department: DepartmentEnum.MAIN_LABORATORY };
+
+    expect(defaultDispenseStore([ward, main])).toBe('main');
+    expect(defaultDispenseStore([ward])).toBe('ward');
+    expect(defaultDispenseStore([ward, lab])).toBe('');
+    expect(defaultDispenseStore([])).toBe('');
   });
 });

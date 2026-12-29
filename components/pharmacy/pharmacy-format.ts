@@ -33,14 +33,20 @@ type ItemProgress = Pick<IPrescriptionItem, 'status' | 'quantity' | 'dispensedQu
 export const isOpenPrescription = (status: PrescriptionStatusEnum) => OPEN_PRESCRIPTION_STATUSES.includes(status);
 
 /** "Dispense" until something is given, then "Dispense the rest". */
-export const dispenseActionLabel = (status: PrescriptionStatusEnum) =>
-  status === PrescriptionStatusEnum.PARTIALLY_DISPENSED ? 'Dispense the rest' : 'Dispense';
+export const dispenseActionLabel = (prescriptions: readonly Pick<IPrescription, 'status'>[]) =>
+  prescriptions.some((p) => p.status === PrescriptionStatusEnum.PARTIALLY_DISPENSED) ? 'Dispense the rest' : 'Dispense';
 
 /** Units still to hand over; none once a medicine is given in full, cancelled or marked won't be given. */
 export function stillDue(item: ItemProgress): number {
   const open = item.status === PrescriptionItemStatusEnum.PENDING || item.status === PrescriptionItemStatusEnum.PARTIAL;
   return open ? Math.max(item.quantity - item.dispensedQuantity, 0) : 0;
 }
+
+/** The medicines with something still to hand over, in prescription order. */
+export const dueItems = <T extends ItemProgress>(prescriptions: readonly { items: readonly T[] }[]): T[] =>
+  prescriptions.flatMap((p) => p.items.filter((i) => stillDue(i) > 0));
+
+export const hasStillDue = (prescription: { items: readonly ItemProgress[] }) => dueItems([prescription]).length > 0;
 
 /** e.g. "10 of 15 given". */
 export const givenText = (item: Pick<IPrescriptionItem, 'quantity' | 'dispensedQuantity'>) =>
@@ -61,9 +67,7 @@ export function clampQuantity(value: string | number | undefined, max: number): 
 
 /** Each quantity box starts at what is still due. */
 export function defaultQuantities(prescriptions: readonly IPrescription[]): Record<string, string> {
-  return Object.fromEntries(
-    prescriptions.flatMap((p) => p.items.filter((i) => stillDue(i) > 0).map((i) => [i.id, String(stillDue(i))])),
-  );
+  return Object.fromEntries(dueItems(prescriptions).map((i) => [i.id, String(stillDue(i))]));
 }
 
 /** One request per prescription with at least one quantity above 0; medicines at 0 are left out. */
@@ -107,12 +111,14 @@ export function requestedByMedicine(prescriptions: readonly IPrescription[], qua
   return requested;
 }
 
-/** The user's own department store if there is one, else the main pharmacy store, else the only store. */
-export function defaultDispenseStore(
-  stores: readonly Pick<IInventoryStore, 'id' | 'department'>[],
-  department: string | null | undefined,
-): string {
-  const own = department ? stores.find((s) => s.department === department) : undefined;
+/** e.g. "Only 8 in stock" when more is asked for than the store holds; null when there is enough. */
+export function stockWarning(requested: number, onHand: number): string | null {
+  if (requested <= onHand) return null;
+  return onHand > 0 ? `Only ${onHand} in stock` : 'None in stock';
+}
+
+/** The main pharmacy store, else the only store; with several others the user must pick. */
+export function defaultDispenseStore(stores: readonly Pick<IInventoryStore, 'id' | 'department'>[]): string {
   const main = stores.find((s) => s.department === DepartmentEnum.MAIN_PHARMACY);
-  return (own ?? main ?? (stores.length === 1 ? stores[0] : undefined))?.id ?? '';
+  return (main ?? (stores.length === 1 ? stores[0] : undefined))?.id ?? '';
 }

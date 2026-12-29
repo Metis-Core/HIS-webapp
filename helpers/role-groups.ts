@@ -47,7 +47,7 @@ export const RoleGroups = {
     UserRoleEnum.RECEPTIONIST,
   ] as const,
 
-  // Not a named API group: the roles the API allows on POST /pharmacy/prescriptions/:id/dispense.
+  // Mirrors the API's DISPENSERS: dispense, and close what won't be given.
   DISPENSERS: [UserRoleEnum.SUPER_ADMIN, UserRoleEnum.ADMIN, UserRoleEnum.PHARMACIST] as const,
 
   FINANCE_MANAGERS: [UserRoleEnum.SUPER_ADMIN, UserRoleEnum.ADMIN, UserRoleEnum.ACCOUNTANT] as const,

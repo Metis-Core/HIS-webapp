@@ -112,16 +112,25 @@ const cardAround = (page: Page, within: string, click: string) =>
 async function locateClick(page: Page, action: Extract<CaptureAction, { click: string }>): Promise<Locator> {
   const exact = action.exact ?? false;
   const name = exact ? exactName(action.click) : action.click;
-  const root = action.within ? cardAround(page, action.within, action.click) : page;
-  const located = action.role
-    ? root.getByRole(action.role, { name })
-    : await firstVisible([
-        root.getByRole('button', { name }),
-        root.getByRole('link', { name }),
-        root.getByRole('tab', { name }),
-        root.getByRole('radio', { name }),
-        root.getByText(action.click, { exact }),
-      ]);
+  const find = (root: Page | Locator) =>
+    action.role
+      ? Promise.resolve(root.getByRole(action.role, { name }))
+      : firstVisible([
+          root.getByRole('button', { name }),
+          root.getByRole('link', { name }),
+          root.getByRole('tab', { name }),
+          root.getByRole('radio', { name }),
+          root.getByText(action.click, { exact }),
+        ]);
+  let located: Locator;
+  if (action.within) {
+    located = await find(cardAround(page, action.within, action.click));
+  } else {
+    // Controls in an open drawer or modal win over same-named ones on the page behind it (e.g. "Dispense").
+    const dialog = await fieldScope(page);
+    const inDialog = dialog === page ? null : await find(dialog);
+    located = inDialog && (await inDialog.count()) > 0 ? inDialog : await find(page);
+  }
   return action.nth === undefined ? located.first() : located.nth(action.nth);
 }
 

@@ -389,6 +389,64 @@ const guide: TrainingGuide = {
         'For a monthly count, set **From** and **To** to the month and read the total under the table, for example **Showing 1–20 of 57**.',
       ],
     },
+    {
+      slug: 'correct-a-record',
+      title: 'Correct a saved record',
+      goal: 'Fix a mistake in a saved antenatal, birth, postnatal or immunization record, keeping the reason and the earlier values.',
+      roles: [NURSE, DOCTOR, ADMIN],
+      minutes: 2,
+      captureAs: 'nurse',
+      captureStart: '/maternity',
+      steps: [
+        {
+          title: 'Open the record',
+          detail:
+            "On **Mother & child**, open the register, for example **Antenatal**, search the patient's name and click the row.",
+          capture: [
+            { click: 'Antenatal', role: 'button', exact: true },
+            { fill: 'Nansubuga', placeholder: 'Search patient name / MRN' },
+            { waitFor: 'Aisha Nansubuga' },
+            { click: 'Nansubuga', role: 'row', nth: 0 },
+            { waitFor: 'Open the visit' },
+          ],
+        },
+        {
+          title: 'Click Edit record',
+          detail:
+            '**Edit record** shows only for the person who recorded it and for administrators. Anyone else should ask them to make the change.',
+          shot: true,
+          highlight: 'Edit record',
+        },
+        {
+          title: 'Correct the values',
+          detail:
+            'The form opens with the saved values. Change only what was wrong, for example the **Gestation (weeks)**.',
+          capture: [
+            { click: 'Edit record', role: 'button' },
+            { fill: '31', label: 'Gestation (weeks)' },
+          ],
+        },
+        {
+          title: 'Give the reason and save',
+          detail:
+            'Type the **Reason for the change**, for example "Gestation entered wrongly", and click **Save**. You see **Record updated**. If nothing was changed, the form says **Nothing changed** instead.',
+          shot: true,
+          highlight: 'Reason for the change',
+          capture: [{ fill: 'Gestation entered wrongly', label: 'Reason for the change' }],
+        },
+        {
+          title: 'Check the changes',
+          detail:
+            'The record now shows **Amended** in the register and on the record. **Changes** lists each correction: who made it, when, the reason, and each value as old → new. The earlier values are kept.',
+          shot: true,
+          highlight: 'Changes',
+          capture: [{ click: 'Save', role: 'button', exact: true }, { waitFor: 'Record updated' }],
+        },
+      ],
+      tips: [
+        'Changing the vaccine on an immunization also changes its charge on the visit, unless that charge is already paid.',
+      ],
+    },
   ],
   faqs: [
     {
@@ -414,7 +472,7 @@ const guide: TrainingGuide = {
     {
       question: 'Can I change a record after saving it?',
       answer:
-        'No, saved records cannot be edited. If something was wrong, save a new record with the correct details, explain it in Notes and tell the person in charge.',
+        'Yes, if you recorded it or you are an administrator. Open the record from its register or the visit page and click **Edit record**. Correct the fields, type the **Reason for the change** and save. The record shows **Amended**, and **Changes** lists who changed what, when and why. Changing the vaccine on an immunization also changes its charge, unless that charge is already paid.',
     },
     {
       question: 'Are these visits charged?',

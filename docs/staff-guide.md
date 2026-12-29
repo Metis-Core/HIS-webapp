@@ -61,6 +61,8 @@ A patient can have only one open visit. While a visit is still in a queue, or th
 
 The **Mother & child** page in the side bar lists who is waiting for this clinic and has a register for each kind of record: antenatal, births, postnatal and immunization. Search by patient name or MRN, filter by date, and click a row to see the full record. Records are added from the patient's visit page. Open the patient from the queue. For these visits the page shows **Antenatal, birth and immunization** with one button per form. Fields outside the normal range are flagged on the saved record. **Skip** on the waiting list asks you to confirm before the patient leaves the list.
 
+**Correcting a record.** The person who recorded it, or an administrator, can open it from its register or the visit page and click **Edit record**. Change the values, type the **Reason for the change** and click **Save**. The record shows **Amended**, and **Changes** lists who changed what, when and why, with the earlier values kept. Changing a private vaccine updates its charge on the visit unless that charge is already paid.
+
 - **Antenatal visit**: contact number (1 to 8 or more), gestation, blood pressure, fetal heart rate and presentation, swelling and pallor, haemoglobin, urine protein, HIV, syphilis and malaria tests, malaria prevention (IPTp), iron and folic acid, Td, mosquito net, deworming, danger signs and risk status.
 - **Delivery**: time, gestation, place and mode of delivery, third stage, blood loss, tears, complications, and for the baby outcome, sex, weight, Apgar, resuscitation and whether the birth doses were given.
 - **Postnatal visit**: mother's blood pressure, temperature, uterus, lochia, wound and breasts; baby's weight, cord, feeding and jaundice; danger signs and family planning.
@@ -76,7 +78,7 @@ The **Mother & child** page in the side bar lists who is waiting for this clinic
 ## Doctor
 
 1. **Consultations → Waiting** lists only patients still waiting to be seen; once you start, the patient moves to **All** with the consultation in progress. It shows your patients once triage is done: those assigned to you, plus any patient nobody was free to take. You are told about a patient who asked for you straight away, in the bell.
-2. Open the patient. You cannot open a consultation for a patient assigned to a colleague; ask reception to move the patient.
+2. Open the patient. You cannot open a consultation for a patient assigned to a colleague; ask reception to move the patient. **New consultation** also works for a patient who is not on your list: it joins their open visit, or opens a walk-in visit (and bills the consultation fee) if they have none. The form tells you which before you create it.
 3. Examination and assessment is one field. Pick diagnoses from the ICD list.
 4. Everything ordered is billed as it is ordered: the consultation fee (at check-in, or the moment you open the consultation if it was missed), lab tests, imaging and procedures, prescribed medicines and the admission fee. Cancelling an order or prescription removes its charge while it is unpaid. Order from the tabs: **Lab**, **Imaging & procedures** (pick from the catalogue; the price is billed automatically), **Prescriptions**. Lab results show only after the lab verifies them.
 5. **Sign** the encounter to send the patient on (lab, radiology, pharmacy, admit). Signed encounters are locked; add an addendum for changes.
@@ -102,7 +104,12 @@ The **Mother & child** page in the side bar lists who is waiting for this clinic
 
 ## Pharmacy
 
-Dispense from the waiting queue. A patient leaves the pharmacy queue only when every prescription on the visit is dispensed. Only pharmacists and administrators see **Dispense** and work the pharmacy queue; only doctors and administrators can cancel a prescription.
+**Dispense** (from the waiting queue or **Pending**) opens a panel: the store starts on Main pharmacy, and **Give now** starts at what is still due for each medicine. Lower it to give part, or type 0 to leave a medicine for later; **In stock** warns when the store can't cover it.
+
+- A part-given prescription shows **Partly dispensed**, and each medicine shows, for example, "10 of 15 given". **Dispense the rest** gives the rest later.
+- **Won't be given** closes what is still due with a reason. If unpaid, that part comes off the bill; medicine already given stays on it, also when a doctor cancels the prescription.
+- A patient leaves the pharmacy queue when every prescription on the visit is finished (given in full or closed), or when you click **Complete**.
+- Only pharmacists and administrators see **Dispense** and **Won't be given** and work the pharmacy queue; only doctors and administrators can cancel a prescription.
 
 **Inventory**: the **Store** filter shows one store's stock. **Restock** and **Add / adjust** open the stock panel on that row's store and item; opened from elsewhere, it starts on the store in the filter or asks you to choose one.
 
