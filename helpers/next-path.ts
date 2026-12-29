@@ -1,6 +1,7 @@
-import { UserStatusEnum } from '@/enum/user.enum';
+import { UserStatusEnum, type UserRoleEnum } from '@/enum/user.enum';
 import type { IUser } from '@/interfaces';
 import { roleInGroup } from './role-groups';
+import { canOpenRoute } from './route-access';
 
 export const NEXT_PARAM = 'next';
 export const NEW_PASSWORD_PATH = '/auth/new-password';
@@ -32,6 +33,9 @@ export function safeNextPath(raw: string | null | undefined): string | null {
   }
 }
 
+/** Whether this role may open the (already safe) page, so nobody is sent to a page that only says "no access". */
+export const canOpenNext = (role: UserRoleEnum, next: string) => canOpenRoute(role, next.split(/[?#]/)[0]);
+
 /** `path?next=…`, or just `path` when there is nowhere to return to. */
 export function withNext(path: string, next: string | null | undefined): string {
   const safe = safeNextPath(next);
@@ -45,5 +49,6 @@ export function withNext(path: string, next: string | null | undefined): string 
 export function signInDestination(user: SignedInUser, next: string | null | undefined, rolePicked: boolean): string {
   if (mustChoosePassword(user)) return withNext(NEW_PASSWORD_PATH, next);
   if (roleInGroup(user.role, 'ADMINS') && !rolePicked) return withNext(ROLE_CHOOSER_PATH, next);
-  return safeNextPath(next) ?? ROLE_CHOOSER_PATH;
+  const safe = safeNextPath(next);
+  return safe && canOpenNext(user.role, safe) ? safe : ROLE_CHOOSER_PATH;
 }

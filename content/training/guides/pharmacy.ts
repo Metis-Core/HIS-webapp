@@ -140,7 +140,7 @@ const guide: TrainingGuide = {
       ],
       tips: [
         'The button gives the full quantity still due, so dispense only when you are handing everything over.',
-        'Doctors and nurses can see the Dispense button, but only pharmacists and administrators can dispense.',
+        'Only pharmacists and administrators see **Dispense**. Doctors and administrators can cancel a prescription.',
       ],
     },
     {
@@ -258,7 +258,9 @@ const guide: TrainingGuide = {
             "If the patient needs something else, prescribe it from the consultation's **Prescriptions** tab while the consultation is still open.",
         },
       ],
-      tips: ['Pharmacists see the Cancel button too, but only the prescriber or an administrator can cancel.'],
+      tips: [
+        'Only doctors and administrators see **Cancel**. A pharmacist who spots a problem should tell the prescriber in **Messages**.',
+      ],
     },
     {
       slug: 'check-dispensing',

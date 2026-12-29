@@ -45,6 +45,9 @@ export default function LessonSearch({ autoFocus, onNavigate }: LessonSearchProp
       event.preventDefault();
       setOpen(false);
       input.current?.focus();
+    } else if (event.key === 'ArrowDown' && !open && results) {
+      event.preventDefault();
+      setOpen(true);
     } else if (event.key === 'ArrowDown' && links.length > 0) {
       event.preventDefault();
       links[Math.min(index + 1, links.length - 1)].focus();

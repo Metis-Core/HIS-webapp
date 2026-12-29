@@ -1,16 +1,20 @@
 import { toast } from 'sonner';
 import { NotificationPriorityEnum } from '@/enum';
 import type { INotification } from '@/interfaces';
+import { popsUp, readPopUpAlerts } from './pop-up-alerts';
 
 const shown = new Set<string>();
 
 const URGENT_REMINDER_ID = 'catch-up-urgent-reminder';
 
-type ToastableNotification = Pick<INotification, 'id' | 'title' | 'body' | 'priority' | 'actionUrl'>;
+type ToastableNotification = Pick<INotification, 'id' | 'title' | 'body' | 'type' | 'priority' | 'actionUrl'>;
 
-/** Shows a toast once per notification id, whichever channel (live stream or polling) sees it first. */
+/**
+ * Shows a toast once per notification id, whichever channel (live stream or polling) sees it first, unless the
+ * person turned that kind of pop-up off in Settings. Critical ones always show.
+ */
 export function showNotificationToast(notification: ToastableNotification, open: (url: string) => void): void {
-  if (shown.has(notification.id)) return;
+  if (shown.has(notification.id) || !popsUp(notification, readPopUpAlerts())) return;
   shown.add(notification.id);
 
   const urgent =

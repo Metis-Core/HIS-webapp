@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { FaArrowRight, FaClipboardList, FaEye, FaPlay, FaPlus, FaStethoscope } from 'react-icons/fa';
+import { FaArrowRight, FaBullhorn, FaClipboardList, FaEye, FaPlay, FaPlus, FaStethoscope } from 'react-icons/fa';
 import { toast } from 'sonner';
 import {
   Button,
@@ -29,10 +29,14 @@ import {
 import { useConsultations, useDepartmentQueue, useListTotal, usePagedSearch } from '@/hooks';
 import consultationsService from '@/helpers/consultations.service';
 import { extractErrorMessage } from '@/helpers/errors';
+import { canActOnStage, roleInGroup } from '@/helpers/role-groups';
 import { toastPromise } from '@/helpers/toast';
 import triageService from '@/helpers/triage.service';
 import type { IConsultation, IQueueEntryRecord } from '@/interfaces';
+import { canEditConsultation } from '@/components/consultation/consultation-access';
+import CancelConsultationModal from '@/components/consultation/encounter/cancel-consultation.modal';
 import PriorityBadge from '@/components/queue/priority-badge';
+import { departmentLabel } from '@/components/timeline/visit-format';
 import { useAuth, useConfirm } from '@/providers';
 
 type TabId = 'waiting' | 'all';
@@ -54,9 +58,13 @@ const entryStatusVariant: Record<QueueEntryStatusEnum, PillVariantEnum> = {
 
 export default function ConsultationsPage() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, effectiveRole } = useAuth();
   const confirm = useConfirm();
+  // Mirrors the API: only doctors and administrators open consultations; doctors and nurses work this queue.
+  const canStart = roleInGroup(effectiveRole, 'PROVIDERS');
+  const canWorkQueue = canActOnStage(effectiveRole, DepartmentEnum.OUTPATIENT_CLINIC);
   const [tab, setTab] = useState<TabId>('waiting');
+  const [cancelling, setCancelling] = useState<IConsultation | null>(null);
   const { page, setPage, search, setSearch, debouncedSearch } = usePagedSearch();
 
   const {
@@ -102,22 +110,21 @@ export default function ConsultationsPage() {
   const openAdd = () => router.push('/consultations/new');
   const openDetail = (c: IConsultation) => router.push(`/consultations/${c.id}`);
 
-  const cancel = async (c: IConsultation) => {
-    const ok = await confirm({
-      title: c.patient
-        ? `Cancel ${c.patient.firstName} ${c.patient.lastName}'s consultation?`
-        : 'Cancel this consultation?',
-      confirmLabel: 'Cancel consultation',
-      cancelLabel: 'Keep consultation',
-      danger: true,
-    });
-    if (!ok) return;
-    await toastPromise(cancelConsultation(c.id, {}), {
+  const cancel = async (c: IConsultation, reason: string | undefined) => {
+    const { ok } = await toastPromise(cancelConsultation(c.id, { reason }), {
       loading: 'Cancelling…',
       success: 'Consultation cancelled',
       error: "Couldn't cancel — retry",
     });
+    return ok;
   };
+
+  const callFromQueue = (entry: IQueueEntryRecord) =>
+    toastPromise(callEntry(entry.id), {
+      loading: 'Calling patient…',
+      success: 'Patient called',
+      error: "Couldn't call — retry",
+    });
 
   const startFromQueue = async (entry: IQueueEntryRecord) => {
     // Only doctors own a consultation (M-11); anyone else picks the doctor on the new-consultation form.
@@ -169,12 +176,15 @@ export default function ConsultationsPage() {
     const patient = entry.visit?.patient;
     const ok = await confirm({
       title: patient ? `Skip ${patient.firstName} ${patient.lastName}?` : 'Skip this patient?',
+      message:
+        'They leave the waiting list without a consultation. If their visit has another stage, they are called there next.',
       confirmLabel: 'Skip patient',
     });
     if (!ok) return;
     await toastPromise(skipEntry(entry.id), {
       loading: 'Skipping…',
-      success: 'Skipped — next patient advanced',
+      success: ({ next }) =>
+        next ? `Patient skipped and called to ${departmentLabel(next.department)}` : 'Patient skipped',
       error: "Couldn't skip — retry",
     });
   };
@@ -184,10 +194,12 @@ export default function ConsultationsPage() {
       <PageHeader
         description="Doctor visits — chief complaint, assessment, diagnosis, plan. Order labs and prescriptions inline."
         action={
-          <Button type="button" variant={ButtonVariantEnum.PRIMARY} onClick={openAdd}>
-            <FaPlus className="text-xs" />
-            New consultation
-          </Button>
+          canStart ? (
+            <Button type="button" variant={ButtonVariantEnum.PRIMARY} onClick={openAdd}>
+              <FaPlus className="text-xs" />
+              New consultation
+            </Button>
+          ) : undefined
         }
       />
 
@@ -204,17 +216,41 @@ export default function ConsultationsPage() {
 
       {tab === 'waiting' ? (
         <>
-          <p className="text-xs text-ink-muted">
-            Tap <span className="font-semibold text-brand">Start</span> next to the patient at the top of the queue —
-            the encounter opens instantly and you can document it.
-          </p>
-          <WaitingTable entries={waiting} onStart={startFromQueue} onSkip={skipFromQueue} />
+          {canStart ? (
+            <p className="text-xs text-ink-muted">
+              Tap <span className="font-semibold text-brand">Start</span> next to the patient at the top of the queue —
+              the encounter opens instantly and you can document it.
+            </p>
+          ) : (
+            canWorkQueue && (
+              <p className="text-xs text-ink-muted">
+                Click <span className="font-semibold text-brand">Call</span> to call a patient in for the doctor. Only
+                doctors start consultations.
+              </p>
+            )
+          )}
+          <WaitingTable
+            entries={waiting}
+            showDoctor={effectiveRole !== UserRoleEnum.DOCTOR}
+            onStart={canStart ? startFromQueue : undefined}
+            onCall={!canStart && canWorkQueue ? callFromQueue : undefined}
+            onSkip={canWorkQueue ? skipFromQueue : undefined}
+          />
         </>
       ) : (
         <>
           <p className="text-xs text-ink-muted">
-            Click a row (or the <span className="font-semibold text-brand">Open</span> button) to enter the consultation
-            workspace and fill in the encounter, labs and prescriptions.
+            {canStart ? (
+              <>
+                Click a row (or the <span className="font-semibold text-brand">Open</span> button) to enter the
+                consultation workspace and fill in the encounter, labs and prescriptions.
+              </>
+            ) : (
+              <>
+                Click a row (or the <span className="font-semibold text-brand">Open</span> button) to read the
+                consultation.
+              </>
+            )}
           </p>
           <Input
             className="max-w-sm"
@@ -232,14 +268,15 @@ export default function ConsultationsPage() {
             </div>
           ) : consultationsError ? (
             <div className="rounded-lg border border-critical/40 bg-critical-soft p-4 text-sm text-critical">
-              Couldn't load consultations. Check that the API is reachable and you're signed in — then refresh.
+              Couldn&apos;t load consultations. Check that the API is reachable and you&apos;re signed in — then
+              refresh.
             </div>
           ) : consultations.length === 0 ? (
             <EmptyState
               message={search.trim() ? 'No consultations match your search' : 'No consultations yet'}
               icon={FaStethoscope}
-              actionLabel={search.trim() ? undefined : 'Start consultation'}
-              onAction={search.trim() ? undefined : openAdd}
+              actionLabel={search.trim() || !canStart ? undefined : 'Start consultation'}
+              onAction={search.trim() || !canStart ? undefined : openAdd}
             />
           ) : (
             <div className="overflow-hidden rounded-lg border border-line bg-surface-raised">
@@ -288,25 +325,26 @@ export default function ConsultationsPage() {
                     align: 'right',
                     cell: (c) => {
                       const inProgress = c.status === ConsultationStatusEnum.IN_PROGRESS;
+                      const editable = inProgress && canEditConsultation(effectiveRole, user?.id, c);
                       return (
                         <div className="flex justify-end gap-2">
                           <button
                             type="button"
                             onClick={() => openDetail(c)}
-                            aria-label={inProgress ? 'Continue consultation' : 'Open consultation'}
-                            title={inProgress ? 'Continue documenting' : 'Open consultation'}
+                            aria-label={editable ? 'Continue consultation' : 'Open consultation'}
+                            title={editable ? 'Continue documenting' : 'Open consultation'}
                             className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium ring-1 transition ${
-                              inProgress
+                              editable
                                 ? 'bg-primary text-white ring-primary hover:bg-primary-hover'
                                 : 'bg-surface text-ink ring-line hover:bg-surface-raised'
                             }`}
                           >
                             <FaEye className="text-[11px]" />
-                            {inProgress ? 'Continue' : 'Open'}
+                            {editable ? 'Continue' : 'Open'}
                             <FaArrowRight className="text-[10px]" />
                           </button>
-                          {inProgress && (
-                            <RowAction danger onClick={() => cancel(c)}>
+                          {editable && (
+                            <RowAction danger onClick={() => setCancelling(c)}>
                               Cancel
                             </RowAction>
                           )}
@@ -321,18 +359,31 @@ export default function ConsultationsPage() {
           )}
         </>
       )}
+
+      <CancelConsultationModal
+        open={Boolean(cancelling)}
+        patientName={cancelling?.patient ? `${cancelling.patient.firstName} ${cancelling.patient.lastName}` : undefined}
+        onConfirm={(reason) => (cancelling ? cancel(cancelling, reason) : Promise.resolve(false))}
+        onClose={() => setCancelling(null)}
+      />
     </div>
   );
 }
 
 function WaitingTable({
   entries,
+  showDoctor,
   onStart,
+  onCall,
   onSkip,
 }: {
   entries: IQueueEntryRecord[];
-  onStart: (e: IQueueEntryRecord) => void;
-  onSkip: (e: IQueueEntryRecord) => void;
+  /** Doctors only see their own queue, so the column is for everyone else. */
+  showDoctor: boolean;
+  /** Each action is omitted for roles the API refuses. */
+  onStart?: (e: IQueueEntryRecord) => void;
+  onCall?: (e: IQueueEntryRecord) => void;
+  onSkip?: (e: IQueueEntryRecord) => void;
 }) {
   return (
     <DataTable
@@ -364,6 +415,17 @@ function WaitingTable({
           className: 'tabular-nums text-ink',
           cell: (e) => `#${e.sequenceNumber}`,
         },
+        showDoctor && {
+          key: 'doctor',
+          header: 'Doctor',
+          className: 'text-ink',
+          cell: (e) =>
+            e.visit?.assignedDoctor?.username ? (
+              `Dr ${e.visit.assignedDoctor.username}`
+            ) : (
+              <span className="text-ink-muted">Any doctor</span>
+            ),
+        },
         { key: 'priority', header: 'Priority', className: 'tabular-nums text-ink-muted', cell: (e) => e.priority },
         {
           key: 'status',
@@ -383,28 +445,42 @@ function WaitingTable({
             return `${waitedMin} min`;
           },
         },
-        {
+        (onStart || onCall || onSkip) && {
           key: 'actions',
           header: 'Actions',
           align: 'right',
           cell: (e) => (
             <div className="flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => onStart(e)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-2.5 py-1.5 text-xs font-medium text-white hover:bg-primary-hover"
-              >
-                <FaPlay className="text-[10px]" />
-                Start
-                <FaArrowRight className="text-[10px]" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onSkip(e)}
-                className="text-xs font-medium text-ink-muted hover:text-ink"
-              >
-                Skip
-              </button>
+              {onStart && (
+                <button
+                  type="button"
+                  onClick={() => onStart(e)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-2.5 py-1.5 text-xs font-medium text-white hover:bg-primary-hover"
+                >
+                  <FaPlay className="text-[10px]" />
+                  Start
+                  <FaArrowRight className="text-[10px]" />
+                </button>
+              )}
+              {onCall && e.status === QueueEntryStatusEnum.WAITING && (
+                <button
+                  type="button"
+                  onClick={() => onCall(e)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-2.5 py-1.5 text-xs font-medium text-white hover:bg-primary-hover"
+                >
+                  <FaBullhorn className="text-[10px]" />
+                  Call
+                </button>
+              )}
+              {onSkip && (
+                <button
+                  type="button"
+                  onClick={() => onSkip(e)}
+                  className="text-xs font-medium text-ink-muted hover:text-ink"
+                >
+                  Skip
+                </button>
+              )}
             </div>
           ),
         },

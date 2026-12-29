@@ -38,11 +38,13 @@ import type { QueuePriority } from '@/data/queue';
 import { patientFullName } from '@/data/patients';
 import { departmentLabel } from '@/components/timeline/visit-format';
 import { useSWRConfig } from 'swr';
+import { canActOnStage, roleInGroup } from '@/helpers/role-groups';
 import { toastPromise } from '@/helpers/toast';
 import visitsService from '@/helpers/visits.service';
 import { useVisitQueues } from '@/hooks';
 import type { IOption } from '@/interfaces';
-import type { IVisitRecord } from '@/interfaces/queue.interfaces';
+import type { IQueueEntryRecord, IVisitRecord } from '@/interfaces/queue.interfaces';
+import { useAuth } from '@/providers';
 import { useConfirm } from '@/providers/confirm.provider';
 
 interface IStageStep {
@@ -61,6 +63,7 @@ interface IQueueRow {
   rawStatus: QueueEntryStatusEnum;
   assignedTo: string;
   department: string;
+  stageDepartment: IQueueEntryRecord['department'];
   /** Start of the wait for the current stage. */
   waitingSince: Date;
   sequenceNumber: number;
@@ -132,6 +135,8 @@ export default function QueueBoard() {
   const { mutate: globalMutate } = useSWRConfig();
   const { visits, mutate } = useVisitQueues();
   const confirm = useConfirm();
+  const { effectiveRole } = useAuth();
+  const canRemove = roleInGroup(effectiveRole, 'RECEPTION');
 
   const refresh = async () => {
     await mutate();
@@ -191,6 +196,7 @@ export default function QueueBoard() {
                 ? 'Assigned staff'
                 : 'Unassigned',
             department: departmentLabel(active.department),
+            stageDepartment: active.department,
             waitingSince: stageReadyAt(visit),
             sequenceNumber: active.sequenceNumber,
             steps: sorted.map((entry) => ({
@@ -384,18 +390,22 @@ export default function QueueBoard() {
                   >
                     <FaEye />
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => completeEntry(entry)}
-                    aria-label="Complete stage"
-                    title="Complete stage & advance"
-                    className="text-xs font-medium text-normal hover:opacity-80"
-                  >
-                    <FaCheck />
-                  </button>
-                  <RowAction danger onClick={() => removeEntry(entry)} aria-label="Remove from queue">
-                    <FaTrash />
-                  </RowAction>
+                  {canActOnStage(effectiveRole, entry.stageDepartment) && (
+                    <button
+                      type="button"
+                      onClick={() => completeEntry(entry)}
+                      aria-label="Complete stage"
+                      title="Complete stage & advance"
+                      className="text-xs font-medium text-normal hover:opacity-80"
+                    >
+                      <FaCheck />
+                    </button>
+                  )}
+                  {canRemove && (
+                    <RowAction danger onClick={() => removeEntry(entry)} aria-label="Remove from queue">
+                      <FaTrash />
+                    </RowAction>
+                  )}
                 </div>
               ),
             },

@@ -12,7 +12,7 @@ import { guideCover, hasMedia } from '@/content/training/media';
 import { ButtonVariantEnum } from '@/enum';
 import authService from '@/helpers/auth.service';
 import { useAuth } from '@/providers';
-import { ROLE_PATHS, ROLE_TITLE } from './role-paths';
+import { asRole, ROLE_PATHS } from './role-paths';
 import { useRememberWorkPage } from './use-back-to-work';
 
 const OPEN_EVENT = 'metis:open-welcome-tour';
@@ -91,7 +91,7 @@ export default function WelcomeTour() {
       body: (
         <p>
           Metis Care runs the whole patient journey in one place — registration, triage, consultations, lab, imaging,
-          pharmacy and billing. This one-minute tour shows what you&apos;ll use as a {ROLE_TITLE[role].toLowerCase()}.
+          pharmacy and billing. This one-minute tour shows what you&apos;ll use as {asRole(role)}.
         </p>
       ),
     },

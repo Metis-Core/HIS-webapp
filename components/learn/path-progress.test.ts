@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { UserRoleEnum } from '@/enum/user.enum';
 import { lessonId, pathGuides, pathProgress } from './path-progress';
-import { ROLE_PATHS } from './role-paths';
+import { asRole, ROLE_PATHS } from './role-paths';
 
 const nursePath = pathGuides(UserRoleEnum.NURSE);
 const allLessons = (guides: typeof nursePath) =>
@@ -47,5 +47,13 @@ describe('pathProgress', () => {
     expect(progress.finished).toBe(true);
     expect(progress.minutesLeft).toBe(0);
     expect(pathProgress([], new Set()).finished).toBe(false);
+  });
+});
+
+describe('asRole', () => {
+  it('reads naturally after "as"', () => {
+    expect(asRole(UserRoleEnum.NURSE)).toBe('a nurse');
+    expect(asRole(UserRoleEnum.ADMIN)).toBe('an administrator');
+    expect(asRole(UserRoleEnum.ACCOUNTANT)).toBe('an accountant');
   });
 });

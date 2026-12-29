@@ -4,27 +4,14 @@ import Link from 'next/link';
 import { useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { format, formatDistanceToNow } from 'date-fns';
-import {
-  FaArrowLeft,
-  FaBaby,
-  FaCheckCircle,
-  FaEnvelope,
-  FaFlask,
-  FaMapMarkerAlt,
-  FaPhone,
-  FaPills,
-  FaShieldAlt,
-  FaStethoscope,
-  FaTooth,
-  FaTrash,
-  FaUserInjured,
-} from 'react-icons/fa';
-import useSWR, { useSWRConfig } from 'swr';
+import { FaArrowLeft, FaCheckCircle, FaEnvelope, FaMapMarkerAlt, FaPhone, FaShieldAlt, FaTrash } from 'react-icons/fa';
+import { useSWRConfig } from 'swr';
 import { Button, EmptyState, Pill } from '@/components';
 import { ButtonVariantEnum, DepartmentEnum, PillVariantEnum, QueueEntryStatusEnum } from '@/enum';
 import { toastPromise } from '@/helpers/toast';
 import visitsService from '@/helpers/visits.service';
 import { useConsultationsByVisit, useLabOrdersByConsultation, useVisit } from '@/hooks';
+import { useVisitTimeline } from '@/hooks/visits.hook';
 import { formatDuration } from '@/data/queue';
 import MessageTeamButton from '@/components/messages/message-team.button';
 import AdmissionCard from '@/components/admissions/admission-card';
@@ -32,46 +19,10 @@ import ClinicRecordsPanel from '@/components/clinic/clinic-records.panel';
 import DoctorAssignmentCard from '@/components/queue/doctor-assignment-card';
 import PriorityBadge from '@/components/queue/priority-badge';
 import PriorityControl from '@/components/queue/priority-control';
-import { roleInGroup } from '@/helpers/role-groups';
+import { canActOnStage, roleInGroup } from '@/helpers/role-groups';
 import { useAuth, useConfirm } from '@/providers';
-import type { IConsultation, IQueueEntryRecord, IVisitTimeline, IVisitTimelineStage } from '@/interfaces';
-
-const DEPT_LABEL: Record<DepartmentEnum, string> = {
-  [DepartmentEnum.RECEPTION]: 'Reception',
-  [DepartmentEnum.TRIAGE]: 'Triage',
-  [DepartmentEnum.OUTPATIENT_CLINIC]: 'Consultation',
-  [DepartmentEnum.INPATIENT_WARD]: 'Inpatient ward',
-  [DepartmentEnum.MAIN_LABORATORY]: 'Laboratory',
-  [DepartmentEnum.RADIOLOGY]: 'Radiology',
-  [DepartmentEnum.DENTAL]: 'Dental',
-  [DepartmentEnum.ANTENATAL]: 'Antenatal and immunization',
-  [DepartmentEnum.MAIN_PHARMACY]: 'Pharmacy',
-  [DepartmentEnum.FINANCE]: 'Billing',
-  [DepartmentEnum.ADMINISTRATION]: 'Administration',
-};
-
-const DEPT_ICON: Record<DepartmentEnum, React.ReactNode> = {
-  [DepartmentEnum.RECEPTION]: <FaUserInjured className="h-3.5 w-3.5" />,
-  [DepartmentEnum.TRIAGE]: <FaStethoscope className="h-3.5 w-3.5" />,
-  [DepartmentEnum.OUTPATIENT_CLINIC]: <FaStethoscope className="h-3.5 w-3.5" />,
-  [DepartmentEnum.INPATIENT_WARD]: <FaStethoscope className="h-3.5 w-3.5" />,
-  [DepartmentEnum.MAIN_LABORATORY]: <FaFlask className="h-3.5 w-3.5" />,
-  [DepartmentEnum.RADIOLOGY]: <FaFlask className="h-3.5 w-3.5" />,
-  [DepartmentEnum.DENTAL]: <FaTooth className="h-3.5 w-3.5" />,
-  [DepartmentEnum.ANTENATAL]: <FaBaby className="h-3.5 w-3.5" />,
-  [DepartmentEnum.MAIN_PHARMACY]: <FaPills className="h-3.5 w-3.5" />,
-  [DepartmentEnum.FINANCE]: <FaCheckCircle className="h-3.5 w-3.5" />,
-  [DepartmentEnum.ADMINISTRATION]: <FaCheckCircle className="h-3.5 w-3.5" />,
-};
-
-const STATUS_VARIANT: Record<QueueEntryStatusEnum, PillVariantEnum> = {
-  [QueueEntryStatusEnum.WAITING]: PillVariantEnum.WARNING,
-  [QueueEntryStatusEnum.CALLED]: PillVariantEnum.INFO,
-  [QueueEntryStatusEnum.IN_SERVICE]: PillVariantEnum.INFO,
-  [QueueEntryStatusEnum.COMPLETED]: PillVariantEnum.SUCCESS,
-  [QueueEntryStatusEnum.SKIPPED]: PillVariantEnum.DEFAULT,
-  [QueueEntryStatusEnum.TRANSFERRED]: PillVariantEnum.DEFAULT,
-};
+import type { IConsultation, IQueueEntryRecord, IVisitTimelineStage } from '@/interfaces';
+import { DEPARTMENT_ICON, STAGE_STATUS_STYLE, departmentLabel } from '@/components/timeline/visit-format';
 
 function initialsOf(name: string) {
   return name
@@ -92,11 +43,11 @@ export default function QueueDetailPage() {
   const canRecordClinic = roleInGroup(effectiveRole, 'CLINICAL_STAFF');
   const canDischarge = roleInGroup(effectiveRole, 'PROVIDERS');
   const canReassignDoctor = roleInGroup(effectiveRole, 'RECEPTION');
+  // Only reception and administrators may take a stage off the pathway.
+  const canRemoveStage = roleInGroup(effectiveRole, 'RECEPTION');
 
   const { visit, isLoading, mutate } = useVisit(params.id);
-  const { data: timelineData, mutate: mutateTimeline } = useSWR<IVisitTimeline>(
-    params.id ? `/visits/${params.id}/timeline` : null,
-  );
+  const { timeline: timelineData, mutate: mutateTimeline } = useVisitTimeline(params.id);
   const stageTimes = useMemo(
     () => new Map((timelineData?.stages ?? []).map((stage) => [stage.entryId, stage])),
     [timelineData],
@@ -120,7 +71,7 @@ export default function QueueDetailPage() {
 
   const completeEntry = async (entry: IQueueEntryRecord) => {
     const ok = await confirm({
-      title: `Mark ${DEPT_LABEL[entry.department]} stage as complete?`,
+      title: `Mark ${departmentLabel(entry.department)} stage as complete?`,
       confirmLabel: 'Mark complete',
     });
     if (!ok) return;
@@ -135,7 +86,7 @@ export default function QueueDetailPage() {
 
   const removeEntry = async (entry: IQueueEntryRecord) => {
     const ok = await confirm({
-      title: `Remove ${DEPT_LABEL[entry.department]} stage from the pathway?`,
+      title: `Remove ${departmentLabel(entry.department)} stage from the pathway?`,
       confirmLabel: 'Remove stage',
       danger: true,
     });
@@ -193,7 +144,7 @@ export default function QueueDetailPage() {
           <PriorityBadge visit={visit} />
           <p className="text-sm text-ink-muted">
             {activeEntry
-              ? `Currently at ${DEPT_LABEL[activeEntry.department]} — ${activeEntry.status.replaceAll('_', ' ')}`
+              ? `Currently at ${departmentLabel(activeEntry.department)} — ${activeEntry.status.replaceAll('_', ' ')}`
               : 'Visit complete — no active stage'}
           </p>
         </div>
@@ -286,8 +237,8 @@ export default function QueueDetailPage() {
                     times={stageTimes.get(entry.id)}
                     isFirst={i === 0}
                     isLast={i === entries.length - 1}
-                    onComplete={() => completeEntry(entry)}
-                    onRemove={() => removeEntry(entry)}
+                    onComplete={canActOnStage(effectiveRole, entry.department) ? () => completeEntry(entry) : undefined}
+                    onRemove={canRemoveStage ? () => removeEntry(entry) : undefined}
                   />
                 ))}
               </ol>
@@ -324,9 +275,13 @@ function PathwayRow({
   times?: IVisitTimelineStage;
   isFirst: boolean;
   isLast: boolean;
-  onComplete: () => void;
-  onRemove: () => void;
+  /** Omitted when the user's role cannot act on this department's queue. */
+  onComplete?: () => void;
+  /** Omitted for everyone but reception and administrators. */
+  onRemove?: () => void;
 }) {
+  const DepartmentIcon = DEPARTMENT_ICON[entry.department];
+  const status = STAGE_STATUS_STYLE[entry.status];
   const isDone = entry.status === QueueEntryStatusEnum.COMPLETED || entry.status === QueueEntryStatusEnum.SKIPPED;
   const isActive = entry.status === QueueEntryStatusEnum.CALLED || entry.status === QueueEntryStatusEnum.IN_SERVICE;
   const isWaiting = entry.status === QueueEntryStatusEnum.WAITING;
@@ -348,7 +303,7 @@ function PathwayRow({
                   : 'bg-surface text-ink-muted ring-line'
           }`}
         >
-          {DEPT_ICON[entry.department]}
+          <DepartmentIcon aria-hidden className="h-3.5 w-3.5" />
         </div>
         {!isLast && <span className={`absolute top-8 bottom-0 w-px ${isDone ? 'bg-normal/40' : 'bg-line'}`} />}
       </div>
@@ -357,7 +312,7 @@ function PathwayRow({
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-sm font-medium text-ink">
-              #{entry.sequenceNumber} · {DEPT_LABEL[entry.department]}
+              #{entry.sequenceNumber} · {departmentLabel(entry.department)}
               {entry.metadata?.review && <span className="ml-2 text-xs font-normal text-info">Doctor review</span>}
             </p>
             <p className="text-xs text-ink-muted">
@@ -370,8 +325,11 @@ function PathwayRow({
                     : `Queued ${formatDistanceToNow(new Date(entry.createdAt), { addSuffix: true })}`}
             </p>
           </div>
-          <Pill variant={STATUS_VARIANT[entry.status] ?? PillVariantEnum.DEFAULT}>
-            {entry.status.replaceAll('_', ' ')}
+          <Pill
+            variant={status?.variant ?? PillVariantEnum.DEFAULT}
+            icon={status && <status.icon aria-hidden className="text-[10px]" />}
+          >
+            {status?.label ?? entry.status.replaceAll('_', ' ')}
           </Pill>
         </div>
 
@@ -392,23 +350,27 @@ function PathwayRow({
           {times?.servedByName && <span>by {times.servedByName}</span>}
         </div>
 
-        {!isDone && (
+        {!isDone && (onComplete || onRemove) && (
           <div className="mt-2 flex gap-3">
-            <button
-              type="button"
-              onClick={onComplete}
-              className="text-xs font-medium text-primary hover:text-primary-hover"
-            >
-              Mark complete
-            </button>
-            <button
-              type="button"
-              onClick={onRemove}
-              className="inline-flex items-center gap-1 text-xs font-medium text-critical hover:opacity-80"
-            >
-              <FaTrash className="h-2.5 w-2.5" />
-              Remove
-            </button>
+            {onComplete && (
+              <button
+                type="button"
+                onClick={onComplete}
+                className="text-xs font-medium text-primary hover:text-primary-hover"
+              >
+                Mark complete
+              </button>
+            )}
+            {onRemove && (
+              <button
+                type="button"
+                onClick={onRemove}
+                className="inline-flex items-center gap-1 text-xs font-medium text-critical hover:opacity-80"
+              >
+                <FaTrash className="h-2.5 w-2.5" />
+                Remove
+              </button>
+            )}
           </div>
         )}
       </div>

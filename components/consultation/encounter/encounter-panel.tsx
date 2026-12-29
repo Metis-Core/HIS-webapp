@@ -11,7 +11,8 @@ import type { Encounter } from './use-encounter';
 interface EncounterPanelProps {
   encounter: Encounter;
   consultation: IConsultation;
-  canAddAddendum: boolean;
+  /** False for anyone but the assigned doctor or an administrator: the fields are shown read-only. */
+  canEdit: boolean;
   onSave: () => void;
 }
 
@@ -25,15 +26,15 @@ function SignedNote({ label, text }: { label: string; text?: string | null }) {
   );
 }
 
-export default function EncounterPanel({ encounter, consultation, canAddAddendum, onSave }: EncounterPanelProps) {
+export default function EncounterPanel({ encounter, consultation, canEdit, onSave }: EncounterPanelProps) {
   const { form, values, isOpen } = encounter;
-  const readOnly = !isOpen;
+  const readOnly = !isOpen || !canEdit;
   return (
     <>
       <section className="flex flex-col gap-4 rounded-lg border border-line bg-surface-raised p-5">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-ink">Encounter</h2>
-          {isOpen && (
+          {!readOnly && (
             <div className="flex items-center gap-3">
               <EncounterSaveStatus {...form} />
               <Button type="button" variant={ButtonVariantEnum.PRIMARY} onClick={onSave} loading={form.isSaving}>
@@ -55,7 +56,7 @@ export default function EncounterPanel({ encounter, consultation, canAddAddendum
         <EncounterFields values={values} set={form.setField} readOnly={readOnly} />
       </section>
       {consultation.status === ConsultationStatusEnum.COMPLETED && (
-        <AddendaSection consultationId={consultation.id} canAdd={canAddAddendum} />
+        <AddendaSection consultationId={consultation.id} canAdd={canEdit} />
       )}
     </>
   );

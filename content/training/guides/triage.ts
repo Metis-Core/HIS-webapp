@@ -115,7 +115,7 @@ const guide: TrainingGuide = {
         {
           title: 'Choose the acuity',
           detail:
-            'Open **Acuity** and choose a level. LEVEL 1 is the most urgent and LEVEL 5 the least. LEVEL 1 and 2 make the patient Red, LEVEL 3 Yellow, and LEVEL 4 and 5 Green. The form starts at LEVEL 3, so change it for patients who can wait.',
+            'Open **Acuity** and choose a level. LEVEL 1 is the most urgent and LEVEL 5 the least. LEVEL 1 and 2 make the patient Red, LEVEL 3 Yellow, and LEVEL 4 and 5 Green. The box starts empty: the triage can only be saved once you choose, and "Choose the acuity" appears if you forget.',
           shot: true,
           highlight: 'LEVEL 4',
           capture: [{ choose: 'LEVEL 4', label: 'Acuity' }],
@@ -265,9 +265,9 @@ const guide: TrainingGuide = {
         'Ask reception to remove them from the triage queue. Only reception and administrators can remove a patient from a queue.',
     },
     {
-      question: 'Why is my patient Yellow when I did not choose a level?',
+      question: 'Why does the form say "Choose the acuity"?',
       answer:
-        'The form starts at LEVEL 3, which means Yellow, urgent. Choose LEVEL 4 or LEVEL 5 for patients who can safely wait.',
+        'Every triage needs an acuity level, and the form does not pick one for you. Choose LEVEL 1 or 2 (Red) for critical patients, LEVEL 3 (Yellow) for urgent ones and LEVEL 4 or 5 (Green) for patients who can safely wait.',
     },
     {
       question: 'Where does the doctor see my triage?',

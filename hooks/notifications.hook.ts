@@ -1,9 +1,10 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
 import { NotificationEndpointEnum } from '@/enum';
 import notificationsService from '@/helpers/notifications.service';
+import { parsePopUpAlerts, readStoredPopUpAlerts, subscribeToPopUpAlerts } from '@/helpers/pop-up-alerts';
 import type {
   IMarkNotificationsReadDto,
   INotification,
@@ -85,4 +86,10 @@ export function useNotificationSummary(enabled = true) {
   }, [mutate]);
 
   return { summary: data, error, isLoading, refresh, ...actions };
+}
+
+/** The Settings pop-up switches, kept current when they change on the Settings page or in another tab. */
+export function usePopUpAlerts() {
+  const stored = useSyncExternalStore(subscribeToPopUpAlerts, readStoredPopUpAlerts, () => null);
+  return useMemo(() => parsePopUpAlerts(stored), [stored]);
 }

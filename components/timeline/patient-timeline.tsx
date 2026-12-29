@@ -29,7 +29,7 @@ import {
 
 interface PatientTimelineProps {
   patientId: string;
-  /** Only visits of this type, e.g. those booked as appointments. */
+  /** Only visits of this type, e.g. those checked in as appointments. */
   visitType?: VisitTypeEnum;
   emptyMessage?: string;
 }

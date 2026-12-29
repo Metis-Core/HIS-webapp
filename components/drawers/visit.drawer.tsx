@@ -7,10 +7,10 @@ import Drawer from './drawer';
 import Pill from '../pills/pill';
 import PriorityBadge from '../queue/priority-badge';
 import {
+  DEPARTMENT_ICON,
   STAGE_STATUS_STYLE,
   VISIT_STATE_STYLE,
   VISIT_TYPE_LABEL,
-  departmentIcon,
   departmentLabel,
   doctorLabel,
   stageTime,
@@ -123,7 +123,7 @@ function VisitDetails({ visit }: { visit: IVisitRecord }) {
 
 function StageRow({ stage, visitStart }: { stage: IVisitTimelineStage; visitStart: Date | string }) {
   const status = STAGE_STATUS_STYLE[stage.status];
-  const Icon = departmentIcon(stage.department);
+  const Icon = DEPARTMENT_ICON[stage.department];
   const at = (value: string | null) => (value ? stageTime(value, visitStart) : null);
   const reception = stage.department === DepartmentEnum.RECEPTION;
   const waiting = stage.status === QueueEntryStatusEnum.WAITING || stage.status === QueueEntryStatusEnum.CALLED;
@@ -162,7 +162,9 @@ function StageRow({ stage, visitStart }: { stage: IVisitTimelineStage; visitStar
             {status.label}
           </Pill>
         </div>
-        <p className="mt-1 text-xs tabular-nums text-ink-muted">{times.filter(Boolean).join(' · ') || '—'}</p>
+        <p className="mt-1 text-xs tabular-nums text-ink-muted">
+          {times.filter(Boolean).join(' · ') || 'Not reached yet'}
+        </p>
         {details && <p className="text-xs tabular-nums text-ink-muted">{details}</p>}
       </div>
     </li>

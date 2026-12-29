@@ -72,6 +72,10 @@ describe('signInDestination', () => {
     expect(signInDestination(nurse, '/lab', false)).toBe('/lab');
   });
 
+  it('does not send staff to a page their role cannot open', () => {
+    expect(signInDestination(nurse, '/users?user=42', false)).toBe('/');
+  });
+
   it('takes an administrator through the role chooser, keeping the page', () => {
     expect(signInDestination(admin, '/users?user=42', false)).toBe('/?next=%2Fusers%3Fuser%3D42');
     expect(signInDestination(admin, '/users?user=42', true)).toBe('/users?user=42');

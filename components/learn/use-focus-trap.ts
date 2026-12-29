@@ -19,15 +19,18 @@ const focusables = (container: HTMLElement) =>
   );
 
 /**
- * While active, moves focus into the container and keeps Tab and Shift+Tab inside it, unless another dialog
- * has opened on top. `scope` traps an ancestor instead, e.g. the shared Modal's dialog around this content.
+ * While active, moves focus into the container (to `data-autofocus` if set) and keeps Tab and Shift+Tab inside it,
+ * unless another dialog has opened on top. `scope` traps an ancestor instead, e.g. the shared Modal's dialog.
  */
 export function useFocusTrap(ref: RefObject<HTMLElement | null>, active: boolean, scope?: string) {
   useEffect(() => {
     const inner = ref.current;
     if (!active || !inner) return;
     const container = (scope ? inner.closest<HTMLElement>(scope) : null) ?? inner;
-    if (!container.contains(document.activeElement)) (focusables(container)[0] ?? container).focus();
+    if (!container.contains(document.activeElement)) {
+      const preferred = container.querySelector<HTMLElement>('[data-autofocus]');
+      (preferred ?? focusables(container)[0] ?? container).focus();
+    }
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Tab') return;

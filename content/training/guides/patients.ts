@@ -227,7 +227,7 @@ const guide: TrainingGuide = {
         {
           title: 'Let the system choose the doctor',
           detail:
-            'Leave **Specific doctor (only if the patient asked for one)** on **Any available doctor**. Pick a name only when the patient asks for that doctor; each name shows how many patients are waiting for them. The doctor you pick is told straight away.',
+            'Leave **Specific doctor (only if the patient asked for one)** on **Any available doctor**. Pick a name only when the patient asks for that doctor; each name shows how many patients are waiting for them. Doctors on leave or out of office are not listed, and a busy doctor is marked, for example "(busy until 14:00)", so the patient can choose to wait. The doctor you pick is told straight away.',
         },
         {
           title: 'Go through the fees with the patient',
@@ -371,8 +371,16 @@ const guide: TrainingGuide = {
           capture: [{ click: 'Triage', role: 'link', exact: true }],
         },
         {
+          title: 'Look back at visits',
+          detail:
+            'Click **Visits** to see every visit, newest first: the date, what the patient came for, the status, the doctor and the departments visited, such as Triage → Consultation → Billing. Click a visit to open its care pathway: each stage with when it started and finished, how long the patient waited and who handled it.',
+          shot: true,
+          highlight: 'Departments visited',
+          capture: [{ click: 'Visits', role: 'link', exact: true }, { waitFor: 'Departments visited' }],
+        },
+        {
           title: 'See appointments',
-          detail: 'Click **Appointments** to see the visits booked as appointments.',
+          detail: 'Click **Appointments** to see only the visits that were checked in as appointments.',
         },
         {
           title: 'Go back to the list',

@@ -33,3 +33,9 @@ export const ROLE_TITLE: Record<UserRoleEnum, string> = {
   [RECEPTIONIST]: 'Receptionist',
   [ACCOUNTANT]: 'Accountant',
 };
+
+/** "a nurse", "an administrator": the role as it reads after "as". */
+export const asRole = (role: UserRoleEnum) => {
+  const title = ROLE_TITLE[role].toLowerCase();
+  return `${/^[aeiou]/.test(title) ? 'an' : 'a'} ${title}`;
+};

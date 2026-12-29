@@ -8,7 +8,7 @@ import Segmented from '@/components/inputs/segmented';
 import GuideCard from '@/components/learn/guide-card';
 import { useGettingStartedHidden } from '@/components/learn/lesson-progress';
 import { lessonHref, lessonsDone } from '@/components/learn/path-progress';
-import { ROLE_TITLE } from '@/components/learn/role-paths';
+import { asRole } from '@/components/learn/role-paths';
 import { useLearnPath } from '@/components/learn/use-learn-path';
 import { openWelcomeTour } from '@/components/learn/welcome-tour';
 import { TRAINING_GUIDES } from '@/content/training';
@@ -78,7 +78,7 @@ export default function LearnPage() {
         <section aria-labelledby="learning-path" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 id="learning-path" className="flex items-center gap-2 text-lg font-semibold text-ink">
-              <FaRoute aria-hidden className="text-brand" /> Your path as a {ROLE_TITLE[role].toLowerCase()}
+              <FaRoute aria-hidden className="text-brand" /> Your path as {asRole(role)}
             </h3>
             <span className="text-sm text-ink-muted">
               {progress.done} of {progress.total} lessons done

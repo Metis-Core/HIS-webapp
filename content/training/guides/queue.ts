@@ -35,7 +35,7 @@ const guide: TrainingGuide = {
         {
           title: 'Open the queue board',
           detail:
-            'Administrators: open **Dashboard** and click the **Queue** tab. Other staff: click **Back to queue** at the top of any visit page. The board updates by itself as patients move.',
+            'Doctors, nurses and reception: click **Queue** in the side bar. Administrators: open **Dashboard** and click the **Queue** tab. The board updates by itself as patients move.',
           shot: true,
           highlight: 'Queue',
           capture: [{ goto: '/dashboard' }, { click: 'Queue', role: 'button', exact: true }],
@@ -48,7 +48,7 @@ const guide: TrainingGuide = {
         {
           title: 'Read a row from left to right',
           detail:
-            '**Patient** shows the name, phone and priority. **Pathway** has one dot per stage: green is done, blue is now and grey is still to come, with the current stage written under it. **Handled by** shows the doctor or "Unassigned". **Status** shows waiting, called or in service, and **Waiting at stage** shows how long they have waited.',
+            '**Patient** shows the name, phone and priority. **Pathway** has one dot per stage: green is done, blue is now and grey is still to come, with the current stage written under it, such as Laboratory or Ward. **Handled by** shows the doctor, or the department such as Pharmacy, or "Unassigned". **Status** shows waiting, called or in service, and **Waiting at stage** shows how long they have waited.',
           shot: true,
           highlight: 'Waiting at stage',
         },
@@ -307,7 +307,7 @@ const guide: TrainingGuide = {
     {
       question: "I can't see the queue board in my side bar.",
       answer:
-        'Administrators open it from **Dashboard** → **Queue**. Other staff reach a visit from links such as **Open the current visit** at check-in, **About a patient visit** in Messages or **Open visit** in Mother & child, and every visit page has **Back to queue**.',
+        'Doctors, nurses and reception have **Queue** in the side bar. Administrators open it from **Dashboard** → **Queue**. Other roles reach a visit from links such as **About a patient visit** in Messages, and every visit page has **Back to queue**.',
     },
     {
       question: 'How is the waiting time worked out?',

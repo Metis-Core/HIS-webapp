@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { FaArrowLeft, FaStethoscope } from 'react-icons/fa';
+import { FaArrowLeft, FaLock, FaStethoscope } from 'react-icons/fa';
 import { Button, Input, PageHeader, Pill } from '@/components';
 import PatientContextPanel from '@/components/consultation/patient-context.panel';
 import DoctorSearchSelect from '@/components/consultation/encounter/doctor-search-select';
@@ -17,7 +17,7 @@ import {
 } from '@/components/consultation/encounter/encounter-values';
 import PatientSearchSelect from '@/components/queue/patient-search-select';
 import { ButtonVariantEnum, PillVariantEnum } from '@/enum';
-import { RoleGroups } from '@/helpers/role-groups';
+import { RoleGroups, roleInGroup } from '@/helpers/role-groups';
 import { toastPromise } from '@/helpers/toast';
 import { useConsultations, usePatient } from '@/hooks';
 import type { ICreateConsultationDto, IDoctorSummary, IPatient } from '@/interfaces';
@@ -46,8 +46,10 @@ export default function NewConsultationForm() {
   const params = useSearchParams();
   const prefillPatientId = params.get('patientId');
   const prefillVisitId = params.get('visitId');
-  const { user } = useAuth();
+  const { user, effectiveRole } = useAuth();
   const isAdmin = Boolean(user && (RoleGroups.ADMINS as readonly string[]).includes(user.role));
+  // The API lets only doctors and administrators open a consultation.
+  const canCreate = roleInGroup(effectiveRole, 'PROVIDERS');
 
   const [values, setValues] = useState<EncounterValues>(EMPTY_ENCOUNTER);
   const [pickedPatient, setPickedPatient] = useState<IPatient | null>(null);
@@ -75,15 +77,31 @@ export default function NewConsultationForm() {
     if (result.ok) router.replace(`/consultations/${result.value.id}`);
   };
 
+  const backLink = (
+    <Link
+      href="/consultations"
+      className="inline-flex w-fit items-center gap-2 text-xs font-medium text-ink-muted hover:text-ink"
+    >
+      <FaArrowLeft className="text-[10px]" />
+      Back to consultations
+    </Link>
+  );
+
+  if (!canCreate) {
+    return (
+      <div className="flex flex-col gap-5">
+        {backLink}
+        <p className="flex items-center gap-2 rounded-lg bg-info-soft px-3 py-2 text-sm text-info">
+          <FaLock aria-hidden className="shrink-0 text-xs" />
+          Only doctors and administrators can start a consultation.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-5">
-      <Link
-        href="/consultations"
-        className="inline-flex w-fit items-center gap-2 text-xs font-medium text-ink-muted hover:text-ink"
-      >
-        <FaArrowLeft className="text-[10px]" />
-        Back to consultations
-      </Link>
+      {backLink}
       <PageHeader
         title="New consultation"
         description={`Document the visit — chief complaint, ${EXAM_AND_ASSESSMENT_LABEL.toLowerCase()}, diagnoses, plan.`}

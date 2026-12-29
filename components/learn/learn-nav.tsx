@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { FaCheckCircle, FaHome, FaQuestionCircle } from 'react-icons/fa';
 import { findGuide, TRAINING_GUIDES } from '@/content/training';
 import { lessonId, lessonsDone } from './path-progress';
-import { ROLE_TITLE } from './role-paths';
+import { asRole } from './role-paths';
 import { useLearnPath } from './use-learn-path';
 
 const HEADING = 'text-xs font-semibold uppercase tracking-wide text-ink-muted';
@@ -93,7 +93,7 @@ export default function LearnNav({ onNavigate }: { onNavigate?: () => void }) {
               {progress.done} of {progress.total} done
             </span>
           </div>
-          <p className="px-3 pb-1 text-xs text-ink-muted">As a {ROLE_TITLE[role].toLowerCase()}, in this order</p>
+          <p className="px-3 pb-1 text-xs text-ink-muted">As {asRole(role)}, in this order</p>
           <ol className="flex flex-col gap-0.5">
             {progress.guides.map(({ guide, done: count, total }, index) => {
               const active = guide.slug === current?.slug;

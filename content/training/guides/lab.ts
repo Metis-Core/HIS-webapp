@@ -99,7 +99,7 @@ const guide: TrainingGuide = {
         {
           title: 'Check the sample and the test',
           detail:
-            'Each card shows the test code and name and its status, **Pending** at first. Check that the sample label matches the patient and the test. When you save the first result, the card records the sample as collected by you at that time.',
+            'Each card shows the test code and name and its status, **Pending** at first. Check that the sample label matches the patient and the test, then click **Mark sample collected**. If you forget, saving the first result records the sample as collected by you at that time. **Cancel test** stops a test that will not be done.',
         },
         {
           title: 'Type the values',
@@ -454,7 +454,7 @@ const guide: TrainingGuide = {
     {
       question: 'Where do I record that the sample was collected?',
       answer:
-        'When you save the first result for a test, the system records the sample as collected by you at that moment. The time and your name show as Collected on the test card and on the Status board.',
+        'Click **Mark sample collected** on the test card. If you save a result first, the sample is recorded as collected by you at that moment. The time and your name show as Collected on the test card and on the Status board.',
     },
     {
       question: 'Can I change a result after it is verified?',

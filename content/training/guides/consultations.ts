@@ -69,12 +69,14 @@ const guide: TrainingGuide = {
         {
           title: 'Skip a patient who has left',
           detail:
-            'If a called patient has gone, go back to **Waiting**, click **Skip** in their row and confirm with **Skip patient**. The next patient moves up. A skipped patient leaves your list, so do not skip someone who is only slow to come in.',
+            'If a called patient has gone, go back to **Waiting**, click **Skip** in their row and confirm with **Skip patient**. They leave the waiting list without a consultation; if their visit has another stage, such as the lab, they are called there next. Do not skip someone who is only slow to come in.',
         },
       ],
       tips: [
         'Work from the top of the list: emergency and urgent patients are placed there for you.',
         'Going on leave? Set your status in the top bar first: patients waiting for you are shared out to other doctors straight away.',
+        'Nurses see the same list with **Call** instead of **Start**: click it to call the patient in for the doctor. Only doctors start consultations.',
+        'A patient appears here once triage is done, even if they asked for you by name at check-in. You are told about them straight away in the bell.',
       ],
     },
     {
@@ -467,7 +469,7 @@ const guide: TrainingGuide = {
       ],
       tips: [
         'Signing is final and sends the patient on, so sign when the notes and orders are complete.',
-        '**Cancel visit** in the bottom bar cancels this consultation instead of signing it (your browser asks for an optional reason). Use it only for a consultation opened by mistake; it cannot be undone.',
+        '**Cancel consultation** in the bottom bar cancels this consultation instead of signing it. Add a reason if you like and confirm. Only the consultation is cancelled, not the visit, and a cancelled consultation cannot be edited or signed, so use it only for one opened by mistake.',
         'Only doctors can route or admit a patient.',
       ],
     },

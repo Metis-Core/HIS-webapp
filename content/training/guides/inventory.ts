@@ -100,7 +100,7 @@ const guide: TrainingGuide = {
         {
           title: 'Choose the store and action',
           detail:
-            '**Store** starts on the first store in alphabetical order, which may not be yours, so pick the store the delivery is going into, such as **Main pharmacy**. Keep **Action** on **Receive stock (add)**. **On hand now** shows what that store already holds. Receiving into the wrong store is the most common mistake: the medicine then looks missing where it is needed.',
+            "Check **Store**: it starts on the store chosen in the **Store** filter, or on the row's store when you clicked **Restock**. If it says **Choose a store**, pick the store the delivery is going into, such as **Main pharmacy**. Keep **Action** on **Receive stock (add)**. **On hand now** shows what that store already holds. Receiving into the wrong store is the most common mistake: the medicine then looks missing where it is needed.",
           shot: true,
           highlight: 'On hand now',
           capture: [
@@ -234,7 +234,7 @@ const guide: TrainingGuide = {
         {
           title: 'Restock straight from the list',
           detail:
-            'Click **Restock** on a row. The stock panel opens with **Receive stock (add)** selected. Check **Store**: it starts on the first store in alphabetical order, not on the store in the row. Then record the delivery as in the lesson **Receive a delivery into a store**.',
+            'Click **Restock** on a row. The stock panel opens on that store and item with **Receive stock (add)** selected. Then record the delivery as in the lesson **Receive a delivery into a store**.',
           shot: true,
           highlight: 'Receive stock (add)',
           capture: [{ click: 'Restock', role: 'button' }, { waitFor: 'On hand now' }],

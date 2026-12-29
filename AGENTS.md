@@ -173,6 +173,7 @@ The folder structure **is** the module boundary. Follow this shape:
 app/
 ├─ layout.tsx                     — root: fonts, <Toaster />, providers
 ├─ auth/                          — minimal chrome, no sidebar
+├─ learn/                         — Learning centre: its own shell (top bar, module nav), signed-in only
 ├─ (dashboard)/
 │  ├─ layout.tsx                  — persistent shell (sidebar + topbar + @modal slot)
 │  ├─ @modal/                     — parallel route for quick-action overlays
@@ -194,8 +195,7 @@ app/
 │  │  └─ inventory/page.tsx
 │  ├─ inventory/[dept]/page.tsx
 │  ├─ queue/…
-│  ├─ lab/…
-│  └─ appointments/…
+│  └─ lab/…
 ```
 
 **Rules the agent must apply:**

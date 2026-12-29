@@ -1,15 +1,19 @@
 'use client';
 
+import { useId } from 'react';
 import * as Yup from 'yup';
 import { format } from 'date-fns';
+import { FaLock } from 'react-icons/fa';
 import Drawer from './drawer';
 import Button from '../buttons/button';
 import Form from '../forms/form';
 import FormDropdown from '../forms/form-dropdown';
 import FormInput from '../forms/form-input';
 import { FormPasswordChecklist } from '../forms/password-checklist';
+import Input from '../inputs/input';
 import { isValidPassword } from '@/helpers/password-policy';
 import { usePasswordPolicy } from '@/hooks';
+import { useAuth } from '@/providers';
 import Pill from '../pills/pill';
 import { ButtonVariantEnum, ModalDrawerModeEnum } from '@/enum';
 import { DepartmentEnum, UserRoleEnum, UserStatusEnum } from '@/enum/user.enum';
@@ -65,8 +69,24 @@ function ViewField({ label, value }: { label: string; value?: string | null }) {
   );
 }
 
+/** Shown instead of a dropdown for a value the signed-in admin may not change on their own account. */
+function LockedField({ label, value, hintId }: { label: string; value: string; hintId: string }) {
+  return (
+    <Input
+      label={label}
+      value={roleLabel(value)}
+      readOnly
+      aria-describedby={hintId}
+      className="read-only:bg-surface read-only:text-ink-muted"
+    />
+  );
+}
+
 export default function UserDrawer({ mode, user, onClose, onSave, onEdit }: IUserDrawerProps) {
   const { minLength } = usePasswordPolicy();
+  const { user: signedIn } = useAuth();
+  const ownAccountHint = useId();
+  const isOwnAccount = mode === ModalDrawerModeEnum.EDIT && Boolean(user) && user?.id === signedIn?.id;
   const title =
     mode === ModalDrawerModeEnum.ADD ? 'Add user' : mode === ModalDrawerModeEnum.EDIT ? 'Edit user' : 'User details';
 
@@ -134,14 +154,37 @@ export default function UserDrawer({ mode, user, onClose, onSave, onEdit }: IUse
             required={mode === ModalDrawerModeEnum.ADD}
           />
           <FormPasswordChecklist name="password" />
-          <FormDropdown name="role" label="Role" options={roleOptions} placeholder="Select role" />
+          {!isOwnAccount && (
+            <p className="text-xs text-ink-muted">
+              {mode === ModalDrawerModeEnum.ADD
+                ? 'This password is temporary: they choose their own when they first sign in.'
+                : 'A new password set here is temporary: they choose their own when they next sign in.'}
+            </p>
+          )}
+          {isOwnAccount && user ? (
+            <LockedField label="Role" value={user.role} hintId={ownAccountHint} />
+          ) : (
+            <FormDropdown name="role" label="Role" options={roleOptions} placeholder="Select role" />
+          )}
           <FormDropdown
             name="department"
             label="Department"
             options={departmentOptions}
             placeholder="Select department"
           />
-          <FormDropdown name="status" label="Status" options={statusOptions} placeholder="Select status" />
+          {isOwnAccount && user ? (
+            <>
+              <LockedField label="Status" value={user.status} hintId={ownAccountHint} />
+              <p id={ownAccountHint} className="flex items-center gap-1.5 text-xs text-ink-muted">
+                <FaLock aria-hidden className="h-3 w-3" />
+                You can&apos;t change your own role or status
+              </p>
+            </>
+          ) : (
+            mode === ModalDrawerModeEnum.EDIT && (
+              <FormDropdown name="status" label="Status" options={statusOptions} placeholder="Select status" />
+            )
+          )}
 
           <Button type="submit" className="mt-2 w-full justify-center">
             {mode === ModalDrawerModeEnum.EDIT ? 'Save changes' : 'Add user'}

@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Button, Drawer, Dropdown, Input } from '@/components';
+import { defaultMovementStore } from '@/components/inventory/stock-store';
 import { ButtonVariantEnum, InventoryTransactionTypeEnum } from '@/enum';
 import { extractErrorMessage } from '@/helpers/errors';
 import { formatStockQuantity } from '@/helpers/inventory.format';
@@ -26,21 +27,33 @@ const actionOptions: IOption[] = ACTIONS.map((a) => ({ label: a.label, value: a.
 
 interface StockMovementDrawerProps {
   item: IInventoryItem | null;
+  /** Store to start on: the row's store, or the store filter when opened elsewhere. */
+  storeId?: string | null;
   stock: IInventoryStock[];
   onClose: () => void;
   onSubmit: (dto: ICreateInventoryTransactionDto) => Promise<unknown>;
 }
 
-export default function StockMovementDrawer({ item, stock, onClose, onSubmit }: StockMovementDrawerProps) {
+export default function StockMovementDrawer({ item, storeId, stock, onClose, onSubmit }: StockMovementDrawerProps) {
   return (
     <Drawer open={item !== null} onClose={onClose} title={item ? `Stock: ${item.name}` : 'Stock'} width="w-[520px]">
-      {item && <StockMovementForm key={item.id} item={item} stock={stock} onClose={onClose} onSubmit={onSubmit} />}
+      {item && (
+        <StockMovementForm
+          key={`${item.id}:${storeId ?? ''}`}
+          item={item}
+          storeId={storeId}
+          stock={stock}
+          onClose={onClose}
+          onSubmit={onSubmit}
+        />
+      )}
     </Drawer>
   );
 }
 
 function StockMovementForm({
   item,
+  storeId: preferredStoreId,
   stock,
   onClose,
   onSubmit,
@@ -56,7 +69,7 @@ function StockMovementForm({
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const storeId = chosenStoreId || stores[0]?.id || '';
+  const storeId = chosenStoreId || defaultMovementStore(stores, preferredStoreId);
   const action = ACTIONS.find((a) => a.type === type)!;
 
   const storeOptions: IOption[] = useMemo(() => stores.map((s) => ({ label: s.name, value: s.id })), [stores]);
@@ -109,6 +122,7 @@ function StockMovementForm({
       <div className="grid grid-cols-2 gap-3">
         <Dropdown
           label="Store"
+          placeholder="Choose a store"
           options={storeOptions}
           value={storeOptions.find((o) => o.value === storeId) ?? null}
           onChange={(o) => setStoreId((o as IOption).value as string)}
@@ -152,10 +166,14 @@ function StockMovementForm({
       </div>
 
       <div className="rounded-lg border border-line bg-surface p-3 text-sm text-ink">
-        <p>
-          On hand now: <span className="font-medium">{formatStockQuantity(onHand, item)}</span>
-        </p>
-        {validQty && (
+        {storeId ? (
+          <p>
+            On hand now: <span className="font-medium">{formatStockQuantity(onHand, item)}</span>
+          </p>
+        ) : (
+          <p className="text-ink-muted">Choose a store to see what it holds.</p>
+        )}
+        {storeId && validQty && (
           <p className={after < 0 ? 'text-critical' : 'text-ink-muted'}>
             After this change: <span className="font-medium">{formatStockQuantity(Math.max(after, 0), item)}</span>
             {after < 0 && ' — not enough stock'}

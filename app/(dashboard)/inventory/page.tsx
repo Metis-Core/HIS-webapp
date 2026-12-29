@@ -31,6 +31,7 @@ import { formatDay, formatTimestamp } from '@/helpers/format';
 import { formatStockQuantity } from '@/helpers/inventory.format';
 import { toastPromise } from '@/helpers/toast';
 import {
+  useActiveInventoryStores,
   useInventoryItems,
   useInventoryStock,
   useInventoryStores,
@@ -41,12 +42,21 @@ import {
   useRoles,
   useUrlPage,
 } from '@/hooks';
-import { inventoryItemsService } from '@/helpers/inventory.service';
+import { inventoryItemsService, inventoryStockService } from '@/helpers/inventory.service';
 import { MAX_PAGE_SIZE } from '@/helpers/pagination';
 import type { ICreateInventoryItemDto, IInventoryItem, IOption, IUpdateInventoryItemDto } from '@/interfaces';
 import { useConfirm } from '@/providers';
 
 type TabId = 'items' | 'stock' | 'low' | 'transactions' | 'stores';
+
+/** The item being moved, and the store to start on (the row's store, or the store filter). */
+interface StockTarget {
+  item: IInventoryItem;
+  storeId?: string;
+}
+
+// The low-stock list cannot be narrowed to one store, so the store filter is not offered there.
+const STORE_FILTER_TABS: readonly TabId[] = ['items', 'stock', 'transactions'];
 
 const NEGATIVE_TYPES = new Set(['ISSUE', 'TRANSFER_OUT', 'ADJUSTMENT_OUT', 'DISPOSAL']);
 
@@ -54,7 +64,9 @@ export default function InventoryPage() {
   const [tab, setTab] = useState<TabId>('items');
   const [drawerMode, setDrawerMode] = useState<ModalDrawerModeEnum | null>(null);
   const [selected, setSelected] = useState<IInventoryItem | null>(null);
-  const [stockItem, setStockItem] = useState<IInventoryItem | null>(null);
+  const [stockTarget, setStockTarget] = useState<StockTarget | null>(null);
+  const [storeFilter, setStoreFilter] = useState('');
+  const { stores: activeStores } = useActiveInventoryStores();
   const roles = useRoles();
   const confirm = useConfirm();
 
@@ -71,25 +83,33 @@ export default function InventoryPage() {
     updateItem,
     removeItem,
   } = useInventoryItems({ page: itemsList.page, search: itemsList.debouncedSearch });
+  // A store deactivated since it was picked no longer narrows the lists.
+  const storeId = activeStores.some((store) => store.id === storeFilter) ? storeFilter : undefined;
   const { stock, pagination: stockPagination } = useInventoryStock({
     page: stockList.page,
     search: stockList.debouncedSearch,
+    storeId,
   });
   const { lowStock, pagination: lowPagination } = useLowStock({ page: lowPage });
-  const { transactions, pagination: txPagination, recordTransaction } = useInventoryTransactions({ page: txPage });
+  const {
+    transactions,
+    pagination: txPagination,
+    recordTransaction,
+  } = useInventoryTransactions({ page: txPage, storeId });
   const activeItemsCount = useListTotal(inventoryItemsService.buildListUrl({ isActive: true, limit: 1 }));
   const allItemsCount = useListTotal(inventoryItemsService.buildListUrl({ limit: 1 }));
+  const movementsCount = useListTotal(inventoryStockService.buildTransactionsUrl({ limit: 1 }));
 
-  // On-hand totals (all stores) for just the items on this page.
+  // On-hand totals (all stores, or the filtered store) for just the items on this page.
   const pageItemIds = items.map((i) => i.id);
   const { stock: pageStock } = useInventoryStock(
-    { itemIds: pageItemIds, limit: MAX_PAGE_SIZE },
+    { itemIds: pageItemIds, storeId, limit: MAX_PAGE_SIZE },
     { enabled: tab === 'items' && pageItemIds.length > 0 },
   );
   // Current balances of the item being adjusted, for the stock drawer.
   const { stock: stockItemRows } = useInventoryStock(
-    { itemIds: stockItem ? [stockItem.id] : [], limit: MAX_PAGE_SIZE },
-    { enabled: Boolean(stockItem) },
+    { itemIds: stockTarget ? [stockTarget.item.id] : [], limit: MAX_PAGE_SIZE },
+    { enabled: Boolean(stockTarget) },
   );
 
   const canManage = roles.isAdmin;
@@ -110,7 +130,7 @@ export default function InventoryPage() {
     { label: 'Active items', value: activeItemsCount, icon: FaBoxes, variant: StatVariantEnum.Emerald },
     { label: 'Low stock', value: lowPagination.total, icon: FaBoxes, variant: StatVariantEnum.Amber },
     { label: 'Total SKUs', value: allItemsCount, icon: FaBoxes, variant: StatVariantEnum.Blue },
-    { label: 'Stock movements', value: txPagination.total, icon: FaBoxes, variant: StatVariantEnum.Green },
+    { label: 'Stock movements', value: movementsCount, icon: FaBoxes, variant: StatVariantEnum.Green },
   ];
 
   const openAdd = () => {
@@ -155,14 +175,39 @@ export default function InventoryPage() {
     });
   };
 
+  const changeStoreFilter = (next: string) => {
+    setStoreFilter(next);
+    stockList.setPage(1);
+    setTxPage(1);
+  };
+  const storeOptions: IOption[] = [
+    { label: 'All stores', value: '' },
+    ...activeStores.map((store) => ({ label: store.name, value: store.id })),
+  ];
+
   const activeList = tab === 'stock' ? stockList : itemsList;
-  const searchBox = (
-    <Input
-      className="max-w-sm"
-      placeholder="Search SKU / name"
-      value={activeList.search}
-      onChange={(e) => activeList.setSearch(e.target.value)}
-    />
+  const filterBar = STORE_FILTER_TABS.includes(tab) && (
+    <div className="flex flex-wrap items-end gap-3">
+      {tab !== 'transactions' && (
+        <Input
+          className="max-w-sm"
+          placeholder="Search SKU / name"
+          value={activeList.search}
+          onChange={(e) => activeList.setSearch(e.target.value)}
+        />
+      )}
+      {activeStores.length > 1 && (
+        <div className="w-60">
+          <Dropdown
+            compact
+            label="Store"
+            options={storeOptions}
+            value={storeOptions.find((o) => o.value === (storeId ?? '')) ?? storeOptions[0]}
+            onChange={(o) => changeStoreFilter((o as IOption).value as string)}
+          />
+        </div>
+      )}
+    </div>
   );
 
   return (
@@ -197,9 +242,10 @@ export default function InventoryPage() {
         onChange={setTab}
       />
 
+      {filterBar}
+
       {tab === 'items' && (
         <>
-          {searchBox}
           {items.length === 0 ? (
             <EmptyState
               message={itemsList.debouncedSearch ? 'No items match your search' : 'No inventory items yet'}
@@ -259,7 +305,9 @@ export default function InventoryPage() {
                     align: 'right',
                     cell: (i) => (
                       <div className="flex justify-end gap-3">
-                        {canAdjustStock && <RowAction onClick={() => setStockItem(i)}>Add / adjust stock</RowAction>}
+                        {canAdjustStock && (
+                          <RowAction onClick={() => setStockTarget({ item: i, storeId })}>Add / adjust stock</RowAction>
+                        )}
                         {canManage && (
                           <>
                             <RowAction onClick={() => openEdit(i)}>Edit</RowAction>
@@ -281,7 +329,6 @@ export default function InventoryPage() {
 
       {tab === 'stock' && (
         <>
-          {searchBox}
           {stock.length === 0 ? (
             <EmptyState
               message={
@@ -331,7 +378,12 @@ export default function InventoryPage() {
                     key: 'actions',
                     header: '',
                     align: 'right',
-                    cell: (s) => s.item && <RowAction onClick={() => setStockItem(s.item!)}>Add / adjust</RowAction>,
+                    cell: (s) =>
+                      s.item && (
+                        <RowAction onClick={() => setStockTarget({ item: s.item!, storeId: s.storeId })}>
+                          Add / adjust
+                        </RowAction>
+                      ),
                   },
                 ]}
               />
@@ -373,7 +425,12 @@ export default function InventoryPage() {
                   key: 'actions',
                   header: '',
                   align: 'right',
-                  cell: (s) => s.item && <RowAction onClick={() => setStockItem(s.item!)}>Restock</RowAction>,
+                  cell: (s) =>
+                    s.item && (
+                      <RowAction onClick={() => setStockTarget({ item: s.item!, storeId: s.storeId })}>
+                        Restock
+                      </RowAction>
+                    ),
                 },
               ]}
             />
@@ -453,9 +510,10 @@ export default function InventoryPage() {
 
       <InventoryItemDrawer mode={drawerMode} item={selected} onClose={closeDrawer} onSave={save} />
       <StockMovementDrawer
-        item={stockItem}
+        item={stockTarget?.item ?? null}
+        storeId={stockTarget?.storeId}
         stock={stockItemRows}
-        onClose={() => setStockItem(null)}
+        onClose={() => setStockTarget(null)}
         onSubmit={recordTransaction}
       />
     </div>

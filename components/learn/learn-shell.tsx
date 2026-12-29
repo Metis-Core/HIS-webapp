@@ -9,7 +9,7 @@ import { isTopDialog, releaseScrollLock } from '@/components/modals/top-dialog';
 import AccountMenu from './account-menu';
 import LearnNav from './learn-nav';
 import LessonSearch from './lesson-search';
-import { ROLE_TITLE } from './role-paths';
+import { asRole } from './role-paths';
 import { useBackToWork } from './use-back-to-work';
 import { useFocusTrap } from './use-focus-trap';
 import { useLearnPath } from './use-learn-path';
@@ -111,7 +111,7 @@ export default function LearnShell({ children }: { children: React.ReactNode }) 
 
             {role && progress.total > 0 && (
               <p
-                title={`Your path as a ${ROLE_TITLE[role].toLowerCase()}`}
+                title={`Your path as ${asRole(role)}`}
                 className="hidden items-center gap-2 text-xs text-ink-muted lg:flex"
               >
                 {progress.finished ? (

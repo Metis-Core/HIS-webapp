@@ -40,8 +40,8 @@ const guide: TrainingGuide = {
         },
         {
           title: 'Search for the patient',
-          detail: `Type in **${SEARCH}**. Use one name only, first or last, or the MRN or the invoice number: typing the full name finds nothing. For example, type **Atim**.`,
-          capture: [{ fill: 'Atim', placeholder: SEARCH }, { waitFor: 'Showing 1–1 of 1' }],
+          detail: `Type in **${SEARCH}**: the patient's name (first, last or both), the MRN or the invoice number. For example, type **Ruth Atim**.`,
+          capture: [{ fill: 'Ruth Atim', placeholder: SEARCH }, { waitFor: 'Showing 1–1 of 1' }],
         },
         {
           title: 'Choose Open, Paid or All',
@@ -92,7 +92,7 @@ const guide: TrainingGuide = {
         {
           title: 'Open the invoice',
           detail:
-            'On the **Invoices** tab, search by first or last name, MRN or invoice number, and click the row. The invoice opens on the right.',
+            "On the **Invoices** tab, search by the patient's name, MRN or invoice number, and click the row. The invoice opens on the right.",
           capture: [
             { fill: 'Atim', placeholder: SEARCH },
             { waitFor: 'Showing 1–1 of 1' },
@@ -159,7 +159,7 @@ const guide: TrainingGuide = {
         {
           title: "Open the patient's invoice",
           detail:
-            'On the **Invoices** tab, search by first or last name, MRN or invoice number, then click the row. Check that the name and MRN at the top match the patient in front of you, and read the **Balance**.',
+            "On the **Invoices** tab, search by the patient's name, MRN or invoice number, then click the row. Check that the name and MRN at the top match the patient in front of you, and read the **Balance**.",
           shot: true,
           highlight: 'Record payment',
           capture: [

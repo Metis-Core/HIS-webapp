@@ -18,7 +18,7 @@ const signedMessage = (dto: ICompleteConsultationDto) => {
   return 'Encounter signed — sent to billing';
 };
 
-/** Sign (complete) and cancel, each refreshing every list the encounter affects. */
+/** Sign (complete) and cancel (with an optional reason), each refreshing every list the encounter affects. */
 export function useEncounterActions({ consultation, form, mutate }: Encounter) {
   const { mutate: globalMutate } = useSWRConfig();
   const [signing, setSigning] = useState(false);
@@ -49,15 +49,15 @@ export function useEncounterActions({ consultation, form, mutate }: Encounter) {
     }
   };
 
-  const cancel = async () => {
-    if (!consultation) return;
-    const reason = window.prompt('Cancel this consultation? Give a reason (optional):');
-    if (reason === null) return;
-    const cancelled = await toastPromise(
-      consultationsService.cancel(consultation.id, { reason: reason.trim() || undefined }),
-      { loading: 'Cancelling…', success: 'Consultation cancelled', error: "Couldn't cancel — retry" },
-    );
+  const cancel = async (reason?: string): Promise<boolean> => {
+    if (!consultation) return false;
+    const cancelled = await toastPromise(consultationsService.cancel(consultation.id, { reason }), {
+      loading: 'Cancelling…',
+      success: 'Consultation cancelled',
+      error: "Couldn't cancel — retry",
+    });
     if (cancelled.ok) await refresh();
+    return cancelled.ok;
   };
 
   return { sign, cancel, signing };

@@ -7,7 +7,9 @@ import CatchUpDrawer from '@/components/notifications/catch-up.drawer';
 import { urgentReminderText, visitedUrls } from '@/components/notifications/catch-up-format';
 import { claimCatchUp } from '@/components/notifications/catch-up-session';
 import { dismissUrgentReminder, showNotificationToast, showUrgentReminder } from '@/helpers/notification-toast';
+import { popsUp } from '@/helpers/pop-up-alerts';
 import { useNotificationSummary, useUnreadMessageCount } from '@/hooks';
+import { usePopUpAlerts } from '@/hooks/notifications.hook';
 import type { IUser } from '@/interfaces';
 import { useAuth } from '@/providers';
 
@@ -28,6 +30,7 @@ export default function NotificationsBell() {
   const { user, isAuthenticated } = useAuth();
   const { summary, markMatchingRead } = useNotificationSummary(isAuthenticated);
   const unreadMessages = useUnreadMessageCount(isAuthenticated);
+  const popUpAlerts = usePopUpAlerts();
   const [open, setOpen] = useState(false);
   const urgentCount = useRef(0);
   const newestUrgentSeen = useRef<string | undefined>(undefined);
@@ -35,6 +38,9 @@ export default function NotificationsBell() {
   const unread = summary?.unread ?? 0;
   const urgent = summary?.urgent.length ?? 0;
   const hasUrgent = urgent > 0;
+  // The reminder pops up too, so it only counts the urgent items the person still wants to pop up.
+  const urgentPopUps = summary?.urgent.filter((n) => popsUp(n, popUpAlerts)).length ?? 0;
+  const remindOfUrgent = urgentPopUps > 0;
   const openPanel = useCallback(() => setOpen(true), []);
   const closePanel = useCallback(() => setOpen(false), []);
   const markVisited = useCallback(
@@ -43,8 +49,8 @@ export default function NotificationsBell() {
   );
 
   useEffect(() => {
-    urgentCount.current = urgent;
-  }, [urgent]);
+    urgentCount.current = urgentPopUps;
+  }, [urgentPopUps]);
 
   // Fallback for a dropped live stream: toast urgent items newer than any seen before (never the backlog on load).
   useEffect(() => {
@@ -59,7 +65,7 @@ export default function NotificationsBell() {
   }, [summary, router]);
 
   useEffect(() => {
-    if (open || !hasUrgent) return;
+    if (open || !remindOfUrgent) return;
     const timer = setInterval(
       () => showUrgentReminder(urgentReminderText(urgentCount.current), openPanel),
       REMINDER_MS,
@@ -68,7 +74,7 @@ export default function NotificationsBell() {
       clearInterval(timer);
       dismissUrgentReminder();
     };
-  }, [open, hasUrgent, openPanel]);
+  }, [open, remindOfUrgent, openPanel]);
 
   const catchUpUserId =
     summary && unreadMessages !== undefined && pathname !== ROLE_CHOOSER_PATH && !welcomeTourPending(user)

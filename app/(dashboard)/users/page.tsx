@@ -1,6 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { toast } from 'sonner';
 import { FaPlus, FaUserClock, FaUsersCog } from 'react-icons/fa';
 import {
   Button,
@@ -17,12 +19,12 @@ import {
 } from '@/components';
 import AvailabilityAdmin from '@/components/availability/availability-admin';
 import { ButtonVariantEnum, ModalDrawerModeEnum, PillVariantEnum, StatVariantEnum, UserStatusEnum } from '@/enum';
-import { useListTotal, usePagedSearch, useUsers } from '@/hooks';
+import { useListTotal, usePagedSearch, useUserById, useUsers } from '@/hooks';
 import { toastPromise } from '@/helpers/toast';
 import usersService from '@/helpers/users.service';
 import type { ICreateUserDto, IUpdateUserDto, IUser, UserFormValues } from '@/interfaces';
 import { DepartmentEnum, UserRoleEnum } from '@/enum/user.enum';
-import { useConfirm } from '@/providers';
+import { useAuth, useConfirm } from '@/providers';
 
 const statusVariant: Record<UserStatusEnum, PillVariantEnum> = {
   [UserStatusEnum.ACTIVE]: PillVariantEnum.SUCCESS,
@@ -33,12 +35,38 @@ const statusVariant: Record<UserStatusEnum, PillVariantEnum> = {
 
 type TabId = 'accounts' | 'availability';
 
+/** `/users?user=<id>` (e.g. from a password reset request) opens that person's account once it has loaded. */
+const USER_PARAM = 'user';
+
 export default function UsersPage() {
   const confirm = useConfirm();
+  const { user: signedIn, refreshUser } = useAuth();
   const [tab, setTab] = useState<TabId>('accounts');
   const [drawerMode, setDrawerMode] = useState<ModalDrawerModeEnum | null>(null);
   const [selected, setSelected] = useState<IUser | null>(null);
   const { page, setPage, search, setSearch, debouncedSearch } = usePagedSearch();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const linkedId = searchParams.get(USER_PARAM);
+  const { user: linkedUser, error: linkedError } = useUserById(linkedId);
+  const linked = linkedId && linkedUser?.id === linkedId ? linkedUser : null;
+  const drawerUser = linked ?? selected;
+  const mode = linked ? ModalDrawerModeEnum.EDIT : drawerMode;
+
+  // Native history keeps the list where it is while the address bar drops the link.
+  const forgetLink = useCallback(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has(USER_PARAM)) return;
+    params.delete(USER_PARAM);
+    const query = params.toString();
+    window.history.replaceState(null, '', query ? `${pathname}?${query}` : pathname);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!linkedId || !linkedError) return;
+    toast.error("Couldn't open that account. It may have been removed.");
+    forgetLink();
+  }, [linkedId, linkedError, forgetLink]);
 
   const { users, pagination, createUser, updateUser, removeUser } = useUsers({ page, search: debouncedSearch });
   // Counts come from the server so they cover every account, not just this page.
@@ -55,40 +83,49 @@ export default function UsersPage() {
   ];
 
   const openAdd = () => {
+    forgetLink();
     setSelected(null);
     setDrawerMode(ModalDrawerModeEnum.ADD);
   };
   const openEdit = (u: IUser) => {
+    forgetLink();
     setSelected(u);
     setDrawerMode(ModalDrawerModeEnum.EDIT);
   };
   const closeDrawer = () => {
+    forgetLink();
     setDrawerMode(null);
     setSelected(null);
   };
 
   const save = async (values: UserFormValues) => {
-    const payload: ICreateUserDto | IUpdateUserDto = {
+    const ownAccount = drawerUser !== null && drawerUser.id === signedIn?.id;
+    const details: IUpdateUserDto = {
       username: values.username,
       email: values.email,
-      password: values.password || (undefined as unknown as string),
-      role: values.role as UserRoleEnum,
       department: values.department as DepartmentEnum,
-      status: values.status as UserStatusEnum,
+      ...(values.password ? { password: values.password } : {}),
     };
-    const { password, ...rest } = payload;
-    const result = selected
-      ? await toastPromise(updateUser(selected.id, password ? payload : rest), {
-          loading: 'Saving user…',
-          success: 'User updated',
-          error: "Couldn't save — retry",
-        })
-      : await toastPromise(createUser(payload as ICreateUserDto), {
+    // The API refuses anyone's own role and status; a new account starts on a temporary password (pending reset).
+    const result = drawerUser
+      ? await toastPromise(
+          updateUser(
+            drawerUser.id,
+            ownAccount
+              ? details
+              : { ...details, role: values.role as UserRoleEnum, status: values.status as UserStatusEnum },
+          ),
+          { loading: 'Saving user…', success: 'User updated', error: "Couldn't save — retry" },
+        )
+      : await toastPromise(createUser({ ...details, role: values.role as UserRoleEnum } as ICreateUserDto), {
           loading: 'Creating user…',
           success: 'User created',
           error: "Couldn't create — retry",
         });
-    if (result.ok) closeDrawer();
+    if (result.ok) {
+      closeDrawer();
+      if (ownAccount) void refreshUser();
+    }
     return result.ok;
   };
 
@@ -192,7 +229,7 @@ export default function UsersPage() {
         </>
       )}
 
-      <UserDrawer mode={drawerMode} user={selected} onClose={closeDrawer} onSave={save} onEdit={openEdit} />
+      <UserDrawer mode={mode} user={drawerUser} onClose={closeDrawer} onSave={save} onEdit={openEdit} />
     </div>
   );
 }

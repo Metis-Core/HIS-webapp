@@ -22,7 +22,7 @@ import triageService from '@/helpers/triage.service';
 import { extractErrorMessage } from '@/helpers/errors';
 import { toastPromise } from '@/helpers/toast';
 import type { ICreateTriageDto, IQueueEntryRecord, ITriage, IUpdateTriageDto } from '@/interfaces';
-import { roleInGroup } from '@/helpers/role-groups';
+import { canActOnStage, roleInGroup } from '@/helpers/role-groups';
 import { useAuth } from '@/providers';
 import { useConfirm } from '@/providers/confirm.provider';
 import PriorityBadge from '@/components/queue/priority-badge';
@@ -62,6 +62,9 @@ export default function TriageWorkspace() {
   const { effectiveRole } = useAuth();
   const confirm = useConfirm();
   const canCheckIn = roleInGroup(effectiveRole, 'CHECK_IN_STAFF');
+  // Mirrors the API: clinical staff call and start triage; only reception and administrators remove a patient.
+  const canStartTriage = canActOnStage(effectiveRole, DepartmentEnum.TRIAGE);
+  const canRemove = roleInGroup(effectiveRole, 'RECEPTION');
   const [tab, setTab] = useState<TabId>('waiting');
   const [drawerMode, setDrawerMode] = useState<ModalDrawerModeEnum | null>(null);
   const [selected, setSelected] = useState<ITriage | null>(null);
@@ -232,16 +235,23 @@ export default function TriageWorkspace() {
                   className: 'text-xs tabular-nums text-ink-muted',
                   cell: (entry) => formatDistanceToNow(new Date(entry.createdAt), { addSuffix: true }),
                 },
-                {
+                (canStartTriage || canRemove) && {
                   key: 'actions',
                   header: 'Actions',
                   align: 'right',
                   cell: (entry) => (
                     <div className="flex justify-end gap-3">
-                      <RowAction onClick={() => startFromQueue(entry)}>Start triage</RowAction>
-                      <RowAction danger onClick={() => removeEntry(entry)} aria-label="Remove from queue">
-                        <FaTrash />
-                      </RowAction>
+                      {canStartTriage && <RowAction onClick={() => startFromQueue(entry)}>Start triage</RowAction>}
+                      {canRemove && (
+                        <RowAction
+                          danger
+                          onClick={() => removeEntry(entry)}
+                          aria-label="Remove from queue"
+                          title="Remove from queue"
+                        >
+                          <FaTrash />
+                        </RowAction>
+                      )}
                     </div>
                   ),
                 },

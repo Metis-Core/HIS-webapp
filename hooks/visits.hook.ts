@@ -26,8 +26,8 @@ export function useRefreshQueues() {
 }
 
 /** Visit history, newest first; filter by patient, status or visit type. */
-export function useVisits(filters: IVisitFilters = {}, { enabled = true }: { enabled?: boolean } = {}) {
-  const list = useCrudList(visitsService, filters, { invalidates: keyStartsWith(VisitEndpointEnum.BASE), enabled });
+export function useVisits(filters: IVisitFilters = {}) {
+  const list = useCrudList(visitsService, filters, { invalidates: keyStartsWith(VisitEndpointEnum.BASE) });
   return {
     visits: list.items,
     total: list.total,

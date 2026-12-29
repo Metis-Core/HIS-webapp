@@ -55,7 +55,7 @@ const guide: TrainingGuide = {
         {
           title: 'Skip only when the patient has left',
           detail:
-            'Click **Skip** only if the patient has gone home. There is no confirmation question: the patient leaves the list at once.',
+            'Click **Skip** only if the patient has gone home. You are asked to confirm, for example "Skip Aisha Nansubuga?". Click **Skip patient** and the patient leaves the list.',
         },
         {
           title: 'Complete the stage when you are done',

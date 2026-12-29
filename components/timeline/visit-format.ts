@@ -68,7 +68,6 @@ export const DEPARTMENT_ICON: Record<DepartmentEnum, IconType> = {
 };
 
 export const departmentLabel = (department: Department) => DEPARTMENT_LABEL[department as DepartmentEnum];
-export const departmentIcon = (department: Department) => DEPARTMENT_ICON[department as DepartmentEnum];
 
 export const VISIT_TYPE_LABEL: Record<VisitTypeEnum, string> = {
   [VisitTypeEnum.WALK_IN]: 'Walk-in',
@@ -76,7 +75,7 @@ export const VISIT_TYPE_LABEL: Record<VisitTypeEnum, string> = {
   [VisitTypeEnum.EMERGENCY]: 'Emergency',
 };
 
-/** What the patient came for, in the words reception uses at check-in. */
+/** What the patient came for, in plain words. */
 const PURPOSE_LABEL: Record<VisitIntentEnum, string> = {
   [VisitIntentEnum.CONSULTATION]: 'Consultation',
   [VisitIntentEnum.EXAMINATION]: 'Triage',
@@ -142,7 +141,7 @@ export function currentStage<T extends Stage>(entries: readonly T[] | undefined)
 export type VisitState = 'in_progress' | 'completed' | 'cancelled' | 'no_show';
 
 /** The API never advances a visit's own status, so an open visit is "in progress" while a stage is open. */
-export function visitState(visit: Pick<IVisitRecord, 'status' | 'queueEntries'>): VisitState {
+export function visitState(visit: { status: VisitStatusEnum; queueEntries?: readonly Stage[] }): VisitState {
   if (visit.status === VisitStatusEnum.CANCELLED) return 'cancelled';
   if (visit.status === VisitStatusEnum.NO_SHOW) return 'no_show';
   return currentStage(visit.queueEntries) ? 'in_progress' : 'completed';
