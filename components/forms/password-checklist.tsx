@@ -29,7 +29,7 @@ export function FormPasswordChecklist({ name, contextFields, context }: IFormPas
 export default function PasswordChecklist({ value, context }: { value: string; context?: IPasswordContext }) {
   const { minLength } = usePasswordPolicy();
   const rules = passwordRules(minLength, context);
-  const results = rules.map((rule) => ({ label: rule.label, met: rule.test(value) }));
+  const results = rules.map((rule) => ({ label: rule.label, met: value.length > 0 && rule.test(value) }));
   const metCount = results.filter((r) => r.met).length;
 
   return (
