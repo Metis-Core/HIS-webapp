@@ -12,6 +12,7 @@ import { formatDay } from '@/helpers/format';
 import { RoleGroups } from '@/helpers/role-groups';
 import { toastPromise } from '@/helpers/toast';
 import PasswordChecklist from '@/components/forms/password-checklist';
+import PasswordMatch from '@/components/forms/password-match';
 import { isValidPassword } from '@/helpers/password-policy';
 import { savePopUpAlerts, type PopUpAlert } from '@/helpers/pop-up-alerts';
 import { usePasswordPolicy } from '@/hooks';
@@ -173,12 +174,14 @@ function SecurityCard() {
 
   if (!user) return null;
 
+  const context = { username: user.username, email: user.email, firstName: user.firstName, lastName: user.lastName };
+
   const submit = async () => {
     if (!values.current) {
       toast.error('Enter your current password');
       return;
     }
-    if (!isValidPassword(values.next, minLength)) {
+    if (!isValidPassword(values.next, minLength, context)) {
       toast.error('New password does not meet the rules');
       return;
     }
@@ -202,8 +205,7 @@ function SecurityCard() {
       <header>
         <h2 className="text-sm font-semibold text-ink">Change password</h2>
         <p className="text-xs text-ink-muted">
-          Use at least {minLength} characters with a letter and a number. Changing it signs you out on every other
-          device.
+          Choose a password that meets every rule below. Changing it signs you out on every other device.
         </p>
       </header>
 
@@ -230,7 +232,10 @@ function SecurityCard() {
           value={values.confirm}
           onChange={(e) => setValues((s) => ({ ...s, confirm: e.target.value }))}
         />
-        <PasswordChecklist value={values.next} />
+        <div className="flex flex-col gap-3 sm:col-span-2">
+          <PasswordMatch password={values.next} confirm={values.confirm} />
+          <PasswordChecklist value={values.next} context={context} />
+        </div>
       </div>
 
       <div className="flex justify-end">
