@@ -11,7 +11,7 @@ import FormDropdown from '../forms/form-dropdown';
 import FormInput from '../forms/form-input';
 import { FormPasswordChecklist } from '../forms/password-checklist';
 import Input from '../inputs/input';
-import { isValidPassword } from '@/helpers/password-policy';
+import { isValidPassword, type IPasswordContext } from '@/helpers/password-policy';
 import { usePasswordPolicy } from '@/hooks';
 import { useAuth } from '@/providers';
 import Pill from '../pills/pill';
@@ -36,7 +36,11 @@ const emptyValues: UserFormValues = {
   status: UserStatusEnum.ACTIVE,
 };
 
-function buildSchema(mode: ModalDrawerModeEnum | null, minLength: number) {
+type KnownNames = Pick<IPasswordContext, 'firstName' | 'lastName'>;
+
+function buildSchema(mode: ModalDrawerModeEnum | null, minLength: number, names: KnownNames) {
+  const meetsRules = (value: string, form: { username?: string; email?: string }) =>
+    isValidPassword(value, minLength, { ...names, username: form.username, email: form.email });
   return Yup.object({
     username: Yup.string()
       .required('Username is required')
@@ -46,14 +50,12 @@ function buildSchema(mode: ModalDrawerModeEnum | null, minLength: number) {
       mode === ModalDrawerModeEnum.ADD
         ? Yup.string()
             .required('Password is required')
-            .test('policy', 'Password does not meet the rules below', (value) =>
-              isValidPassword(value ?? '', minLength),
-            )
-        : Yup.string().test(
-            'policy',
-            'Password does not meet the rules below',
-            (value) => !value || isValidPassword(value, minLength),
-          ),
+            .test('policy', 'Password does not meet the rules below', function (value) {
+              return meetsRules(value ?? '', this.parent);
+            })
+        : Yup.string().test('policy', 'Password does not meet the rules below', function (value) {
+            return !value || meetsRules(value, this.parent);
+          }),
     role: Yup.string().oneOf(Object.values(UserRoleEnum)).required('Role is required'),
     department: Yup.string().oneOf(Object.values(DepartmentEnum)).required('Department is required'),
     status: Yup.string().oneOf(Object.values(UserStatusEnum)).required('Status is required'),
@@ -138,7 +140,10 @@ export default function UserDrawer({ mode, user, onClose, onSave, onEdit }: IUse
         <Form
           key={user?.id ?? 'new'}
           initialValues={initialValues}
-          validationSchema={buildSchema(mode, minLength)}
+          validationSchema={buildSchema(mode, minLength, {
+            firstName: user?.firstName,
+            lastName: user?.lastName,
+          })}
           onSubmit={async (values, { resetForm }) => {
             if (await onSave(values)) resetForm();
           }}
@@ -153,7 +158,11 @@ export default function UserDrawer({ mode, user, onClose, onSave, onEdit }: IUse
             placeholder={mode === ModalDrawerModeEnum.EDIT ? 'Leave blank to keep current password' : 'Password'}
             required={mode === ModalDrawerModeEnum.ADD}
           />
-          <FormPasswordChecklist name="password" />
+          <FormPasswordChecklist
+            name="password"
+            contextFields={{ username: 'username', email: 'email' }}
+            context={{ firstName: user?.firstName, lastName: user?.lastName }}
+          />
           {!isOwnAccount && (
             <p className="text-xs text-ink-muted">
               {mode === ModalDrawerModeEnum.ADD

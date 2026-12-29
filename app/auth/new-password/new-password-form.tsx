@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { Button, Input, MetisFooter } from '@/components';
 import PasswordChecklist from '@/components/forms/password-checklist';
+import PasswordMatch from '@/components/forms/password-match';
 import authService from '@/helpers/auth.service';
 import { extractErrorMessage } from '@/helpers/errors';
 import { mustChoosePassword, NEXT_PARAM, signInDestination, withNext } from '@/helpers/next-path';
@@ -34,6 +35,13 @@ export default function NewPasswordForm() {
 
   if (!user || !mustChoosePassword(user)) return null;
 
+  const context = {
+    username: user.username,
+    email: user.email,
+    firstName: user.firstName,
+    lastName: user.lastName,
+  };
+
   const set = (field: keyof typeof EMPTY) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setValues((s) => ({ ...s, [field]: e.target.value }));
 
@@ -41,7 +49,7 @@ export default function NewPasswordForm() {
     event.preventDefault();
     const problem = !values.temporary
       ? 'Enter the temporary password your administrator gave you'
-      : !isValidPassword(values.chosen, minLength)
+      : !isValidPassword(values.chosen, minLength, context)
         ? 'Your new password does not meet the rules'
         : values.chosen !== values.confirm
           ? 'The new passwords do not match'
@@ -106,7 +114,8 @@ export default function NewPasswordForm() {
             value={values.confirm}
             onChange={set('confirm')}
           />
-          <PasswordChecklist value={values.chosen} />
+          <PasswordMatch password={values.chosen} confirm={values.confirm} />
+          <PasswordChecklist value={values.chosen} context={context} />
           {error && <FormAlert>{error}</FormAlert>}
           <Button type="submit" loading={busy} className="w-full">
             Save and continue

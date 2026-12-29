@@ -16,7 +16,7 @@ One page per role. Everything below is how the system behaves after Sprints 1 to
   - Busy needs a length of time: 30 minutes, 1 hour, 2 hours or the rest of the day. You return to Available by yourself when it ends.
   - Leave and Out of office take a first and last day. Plan them ahead; you return automatically after the last day. Leave the last day empty to stay away until you mark yourself available.
   - "End now" or "Cancel" on a planned period undoes it.
-- **Passwords.** At least 10 characters with a letter and a number. Common passwords are refused. Changing it signs you out everywhere else.
+- **Passwords.** A new password needs at least 12 characters, an upper-case letter, a lower-case letter, a number and a symbol or space (so a phrase like blue-River-lamp-42 works). It can't have a run of 3 identical characters, a sequence such as abcd, 4321 or qwerty, or your username, email or name, and common passwords or ones found in data breaches are refused. The rules tick green as you type, and a final check is made when you save. The eye at the right of every password box shows or hides what you typed. A new password must differ from the current or temporary one, and changing it signs you out everywhere else. Existing passwords keep working until they are next changed.
   - **Forgot password?** on the sign-in page asks your administrators to reset it. They give you a temporary password.
   - A temporary password (a new account, or after a reset) must be replaced: **Choose a new password** opens as soon as you sign in, before anything else, and **Save and continue** takes you on.
 - **Pop-up alerts.** **Settings** → **Preferences** → **Pop-up alerts** chooses which kinds of notification pop up on screen: Lab, Prescriptions, Patients and queue, Messages and system. Everything still lands in the bell and the While you were away panel, and critical alerts always pop up.
@@ -128,7 +128,7 @@ The **Mother & child** page in the side bar lists who is waiting for this clinic
 - **Services** is the price list for everything the facility bills: general services, lab tests, imaging and procedures. Filter by type, category and status, or search by name or code. Administrators add and edit general services there, and set the price and **lowest price** of any item (typing a maximum discount % fills in the lowest price). Leave the lowest price blank to keep a price fixed.
 - **Imaging & procedures → Catalogue** and **Lab → Tests catalogue** are where you add lab tests, imaging and procedures and set them up: patient preparation, sample type and the result template. Only active entries appear in the doctor's picker.
 - **Management** shows visits, money received and owed, waiting times by department, clinical activity, the live queue and each doctor's workload.
-- Settings that need a decision are environment variables on the API: `PASSWORD_MIN_LENGTH` (8 to 32, default 10), `ATTACHMENTS_DIR`, `CORS_ORIGINS`, `TRUST_PROXY`.
+- Settings that need a decision are environment variables on the API: `PASSWORD_MIN_LENGTH` (12 to 32, default 12), `ATTACHMENTS_DIR`, `CORS_ORIGINS`, `TRUST_PROXY`.
 
 ## Staging check list
 

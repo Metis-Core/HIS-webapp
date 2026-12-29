@@ -64,9 +64,9 @@ const guide: TrainingGuide = {
         {
           title: 'Set a temporary password',
           detail:
-            'Type a **Password**. The ticks under the box turn green as each rule is met: enough characters (10 unless your facility changed it), at least one letter and at least one number. Common passwords are refused. This password is temporary: the person chooses their own when they first sign in.',
+            'Type a **Password**, or click the eye at the right of the box to see what you typed. The rules under the box tick green as each is met: at least 12 characters, an upper-case letter, a lower-case letter, a number, a symbol or space, no run of 3 identical characters, no sequence like abcd or qwerty, and nothing from the username or email. Common passwords and ones found in data breaches are refused, so a few random words with a number work well, for example Kiwi-Lantern-4827. This password is temporary: the person chooses their own when they first sign in.',
           shot: true,
-          highlight: 'At least one number',
+          highlight: 'A number',
           capture: [{ fill: 'Kiwi-Lantern-4827', label: 'Password' }],
         },
         {
@@ -168,7 +168,8 @@ const guide: TrainingGuide = {
         },
         {
           title: 'Type a temporary password',
-          detail: 'Type it in **New password**. The ticks underneath turn green as each rule is met.',
+          detail:
+            'Type it in **New password**; the eye at the right shows what you typed. The rules underneath tick green as each is met, the same as when you add someone. Give the person a temporary password they have not used before.',
           shot: true,
           highlight: 'New password',
           capture: [{ fill: 'Mango-Harbour-6153', label: 'New password' }],

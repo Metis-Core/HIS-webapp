@@ -37,7 +37,7 @@ const guide: TrainingGuide = {
         {
           title: 'Type your password',
           detail:
-            'Click **Password** and type your password. It shows as dots. Capital letters matter, so check that Caps Lock is off.',
+            'Click **Password** and type your password. It shows as dots; click the eye at the right of the box to check what you typed, and click it again to hide it. Capital letters matter, so check that Caps Lock is off.',
         },
         {
           title: 'Click Sign in',
@@ -63,7 +63,7 @@ const guide: TrainingGuide = {
         {
           title: 'Choose your own password the first time',
           detail:
-            'New account, or did an administrator reset your password? After you sign in with the temporary password, **Choose a new password** opens before anything else. Type the temporary password, then your new password twice, and click **Save and continue**. The password rules tick green as you meet them.',
+            'New account, or did an administrator reset your password? After you sign in with the temporary password, **Choose a new password** opens before anything else. Type the temporary password, then your new password twice, and click **Save and continue**. The rules under the boxes tick green as you meet them, and the eye at the right of each box shows what you typed.',
         },
       ],
       tips: [
@@ -291,14 +291,14 @@ const guide: TrainingGuide = {
         {
           title: 'Choose a new password',
           detail:
-            'In **New password**, type a new password, different from your current one. The rules under the boxes turn green as you meet them: the minimum length (usually 10 characters), at least one letter and at least one number. Very common passwords are refused.',
+            'In **New password**, type a new password, different from your current one. The rules under the boxes tick green as you meet them: at least 12 characters, an upper-case letter, a lower-case letter, a number and a symbol or space, no run of 3 identical characters, no sequence like abcd, 4321 or qwerty, and nothing from your username, email or name. Common passwords and ones found in data breaches are refused. The eye at the right of each box shows what you typed.',
           shot: true,
-          highlight: 'At least one number',
+          highlight: 'A number',
         },
         {
           title: 'Confirm it and click Update password',
           detail:
-            'Type the same password in **Confirm new password** and click **Update password**. You see "Password updated — other devices have been signed out" and you stay signed in here. If you see "Passwords do not match", type both boxes again.',
+            'Type the same password in **Confirm new password**; it says **Passwords match** when they agree. Click **Update password**. You see "Password updated — other devices have been signed out" and you stay signed in here.',
         },
         {
           title: 'Change your username if needed',

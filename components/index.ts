@@ -1,5 +1,6 @@
 export { default as Button } from './buttons/button';
 export { default as Input } from './inputs/input';
+export { default as PasswordInput } from './inputs/password-input';
 export { default as Toggle } from './inputs/toggle';
 export { default as Dropdown } from './inputs/dropdown';
 export { default as PhoneInput } from './inputs/phone-input';
