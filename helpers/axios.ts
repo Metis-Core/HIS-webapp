@@ -4,7 +4,7 @@ import type { IAuthTokens } from '@/interfaces';
 import { isFailureEnvelope } from './errors';
 import tokenStore from './tokens';
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL || '/his';
+export const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://test.metisanalytica.com';
 
 export const api = axios.create({
   baseURL: API_URL,
